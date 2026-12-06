@@ -346,7 +346,7 @@ export function AuthPage() {
                     required
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
-                    placeholder="At least 8 characters"
+                    placeholder="At least 6 characters"
                     className="w-full rounded-lg border px-3.5 py-2.5 pr-10 text-sm focus:outline-none"
                     style={{
                       backgroundColor: 'var(--bg-surface-subtle)',

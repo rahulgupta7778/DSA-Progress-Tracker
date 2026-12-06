@@ -304,7 +304,7 @@ export function ProfilePage() {
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Min. 8 characters"
+                  placeholder="Min. 6 characters"
                   className="w-full rounded-lg border px-3 py-2 text-sm focus:outline-none"
                   style={{
                     backgroundColor: 'var(--bg-surface-subtle)',

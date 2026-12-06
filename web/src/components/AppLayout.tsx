@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import {
   BookmarkCheck,
@@ -40,6 +40,20 @@ export function AppLayout() {
   const [logoutModal, setLogoutModal] = useState<LogoutPreflightSummary | null>(null);
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!logoutModal && !mobileNavOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (logoutModal && !logoutBusy) {
+        setLogoutModal(null);
+      } else if (mobileNavOpen) {
+        setMobileNavOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [logoutModal, logoutBusy, mobileNavOpen]);
 
   const openLogoutModal = async () => {
     setLogoutError(null);
@@ -298,6 +312,9 @@ export function AppLayout() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           onClick={() => !logoutBusy && setLogoutModal(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="logout-confirm-title"
         >
           <div
             className="w-full max-w-md rounded-2xl border p-6 shadow-xl space-y-4"
@@ -307,7 +324,9 @@ export function AppLayout() {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-semibold">Sign out of DSA Tracker?</h3>
+            <h3 id="logout-confirm-title" className="text-base font-semibold">
+              Sign out of DSA Tracker?
+            </h3>
 
             {logoutModal.pendingCount > 0 || logoutModal.quarantinedCount > 0 ? (
               <div

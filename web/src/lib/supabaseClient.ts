@@ -16,15 +16,55 @@ export interface SupabaseEnvConfig {
 }
 
 export function readSupabaseEnvConfig(): SupabaseEnvConfig {
-  const rawUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
+  const rawUrl = stripSurroundingQuotes(import.meta.env.VITE_SUPABASE_URL ?? '');
   const url = rawUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
-  const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
+  const anonKey = stripSurroundingQuotes(import.meta.env.VITE_SUPABASE_ANON_KEY ?? '');
   return { url, anonKey };
+}
+
+function stripSurroundingQuotes(value: string): string {
+  const trimmed = value.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+/**
+ * Rejects privileged Supabase backend keys (`service_role` JWTs or `sb_secret_*` keys)
+ * so they can never be accepted by the browser client.
+ */
+export function isPrivilegedSupabaseKey(key: string): boolean {
+  const normalized = key.trim();
+  const lower = normalized.toLowerCase();
+  if (lower.includes('service_role') || lower.startsWith('sb_secret_')) {
+    return true;
+  }
+  const parts = normalized.split('.');
+  const payloadSegment = parts[1];
+  if (parts.length === 3 && payloadSegment) {
+    try {
+      const base64 = payloadSegment.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+      const decoded = globalThis.atob(padded);
+      const payload = JSON.parse(decoded) as Record<string, unknown>;
+      if (typeof payload.role === 'string' && payload.role.toLowerCase() === 'service_role') {
+        return true;
+      }
+    } catch {
+      // Non-JWT publishable keys (e.g. sb_publishable_...) are allowed.
+    }
+  }
+  return false;
 }
 
 export function isSupabaseConfigured(config: SupabaseEnvConfig = readSupabaseEnvConfig()): boolean {
   if (!config.url || !config.anonKey || config.anonKey.length <= 20) return false;
   if (config.url.includes('<') || config.url.includes('your-project-id')) return false;
+  if (isPrivilegedSupabaseKey(config.anonKey)) return false;
   try {
     const parsed = new URL(config.url);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';

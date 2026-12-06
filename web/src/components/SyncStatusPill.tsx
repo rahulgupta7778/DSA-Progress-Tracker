@@ -22,16 +22,20 @@ export function SyncStatusPill({
 }: SyncStatusPillProps) {
   const { status, realtimeState, pendingCount, isSyncing, lastSyncedAtMs } = snapshot;
 
+  const isReconnecting = status === 'SYNCED' && realtimeState === 'RECONNECTING';
+
   let label = 'Synced';
   let bg = 'var(--status-done-bg)';
   let fg = 'var(--status-done-fg)';
   let Icon = CheckCircle2;
+  let spinIcon = false;
 
   if (status === 'SYNCING') {
     label = 'Syncing...';
     bg = 'var(--accent-container)';
     fg = 'var(--accent-on-container)';
     Icon = Loader2;
+    spinIcon = true;
   } else if (status === 'AUTH_EXPIRED') {
     label = 'Session expired';
     bg = 'var(--status-error-bg)';
@@ -52,6 +56,12 @@ export function SyncStatusPill({
     bg = 'var(--status-tried-bg)';
     fg = 'var(--status-tried-fg)';
     Icon = RefreshCw;
+  } else if (isReconnecting) {
+    label = 'Reconnecting...';
+    bg = 'var(--status-tried-bg)';
+    fg = 'var(--status-tried-fg)';
+    Icon = RefreshCw;
+    spinIcon = true;
   }
 
   const lastSyncedLabel = lastSyncedAtMs
@@ -61,6 +71,8 @@ export function SyncStatusPill({
   return (
     <div className="flex items-center gap-2">
       <div
+        role="status"
+        aria-live="polite"
         className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition-colors"
         style={{ backgroundColor: bg, color: fg }}
         title={
@@ -71,7 +83,7 @@ export function SyncStatusPill({
               : `Realtime: ${realtimeState}`
         }
       >
-        <Icon className={`h-3.5 w-3.5 shrink-0 ${status === 'SYNCING' ? 'animate-spin' : ''}`} />
+        <Icon className={`h-3.5 w-3.5 shrink-0 ${spinIcon ? 'animate-spin' : ''}`} />
         <span>{label}</span>
         {!compact && realtimeState === 'CONNECTED' && status === 'SYNCED' && (
           <span

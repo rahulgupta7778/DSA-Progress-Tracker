@@ -12,10 +12,28 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Keep stack trace line numbers for crash triage
+-keepattributes SourceFile,LineNumberTable
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# kotlinx.serialization runtime & generated serializers
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.AnnotationsKt
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.example.dsatracker.**$$serializer { *; }
+-keepclassmembers class com.example.dsatracker.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.example.dsatracker.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Preserve Supabase remote DTOs, backup format models, and Room schema classes
+-keep class com.example.dsatracker.data.remote.** { *; }
+-keep class com.example.dsatracker.data.backup.** { *; }
+-keep class com.example.dsatracker.data.local.entity.** { *; }
+-keep class com.example.dsatracker.data.local.DsaTrackerDatabase_Impl { *; }

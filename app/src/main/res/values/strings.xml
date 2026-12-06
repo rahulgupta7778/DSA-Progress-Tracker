@@ -347,7 +347,7 @@
     <string name="profile_section_about">About Application</string>
     <string name="about_app_name_label">Application</string>
     <string name="about_version_label">Version</string>
-    <string name="about_version_value">1.0.0 · Phase 10</string>
+    <string name="about_version_value">1.0.0</string>
     <string name="about_storage_label">Database</string>
     <string name="about_storage_value">Room (Local) + Supabase (Cloud)</string>
     <string name="about_roadmap_label">Roadmap Asset</string>

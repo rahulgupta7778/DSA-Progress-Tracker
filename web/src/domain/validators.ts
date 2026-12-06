@@ -38,8 +38,14 @@ export function validateEmail(email: string): string | null {
 
 export function validateCloudPassword(password: string): string | null {
   if (!password) return 'Password is required.';
-  if (password.length < 8) {
-    return 'Password must be at least 8 characters long.';
+  if (password.length < 6) {
+    return 'Password must be at least 6 characters long.';
+  }
+  if (password.length > 64) {
+    return 'Password must be 64 characters or fewer.';
+  }
+  if (password !== password.trim()) {
+    return 'Password cannot start or end with spaces.';
   }
   return null;
 }

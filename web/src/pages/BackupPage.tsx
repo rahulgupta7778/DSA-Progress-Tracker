@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -40,6 +40,17 @@ export function BackupPage() {
   const [confirmMode, setConfirmMode] = useState<RestoreMode | null>(null);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [restoreOutcome, setRestoreOutcome] = useState<WebBackupRestoreOutcome | null>(null);
+
+  useEffect(() => {
+    if (!confirmMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !restoreBusy) {
+        setConfirmMode(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmMode, restoreBusy]);
 
   const handleExport = async () => {
     setExportBusy(true);
@@ -149,8 +160,9 @@ export function BackupPage() {
               Privacy &amp; Security Notice
             </p>
             <p>
-              Backup files are plain-text JSON containing your username, problem statuses, revisit
-              flags, and personal notes. Passwords, auth tokens, and API keys are{' '}
+              Exported backup files are <strong>not encrypted</strong> — they are plain-text JSON
+              containing your username, problem statuses, revisit flags, and personal notes. Store
+              exported files in a private location. Passwords, auth tokens, and API keys are{' '}
               <strong>never</strong> included.
             </p>
           </div>
@@ -487,6 +499,9 @@ export function BackupPage() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           onClick={() => !restoreBusy && setConfirmMode(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="restore-confirm-title"
         >
           <div
             className="w-full max-w-md rounded-2xl border p-6 shadow-xl space-y-4"
@@ -507,7 +522,7 @@ export function BackupPage() {
                 }}
               />
               <div>
-                <h3 className="text-base font-semibold">
+                <h3 id="restore-confirm-title" className="text-base font-semibold">
                   Confirm {confirmMode === 'MERGE' ? 'Merge Restore' : 'Replace Restore'}
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>

@@ -755,7 +755,7 @@ fun ProfileScreen(
                     KeyValueRow(
                         label = stringResource(R.string.about_roadmap_label),
                         value = if (uiState.seededRoadmapVersion > 0) {
-                            "Schema v1 · Dataset v${uiState.seededRoadmapVersion}"
+                            "502 problems · 9 phases · Dataset v${uiState.seededRoadmapVersion}"
                         } else {
                             stringResource(R.string.about_roadmap_value)
                         },

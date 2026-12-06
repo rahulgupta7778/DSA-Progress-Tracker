@@ -124,7 +124,7 @@ export function ProblemDetailDrawer({
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
-          {safeUrl && (
+          {safeUrl ? (
             <div>
               <a
                 href={safeUrl}
@@ -136,6 +136,17 @@ export function ProblemDetailDrawer({
                 Open on {problem.platform}
                 <ExternalLink className="h-4 w-4" />
               </a>
+            </div>
+          ) : (
+            <div
+              className="rounded-lg border px-3 py-2 text-xs"
+              style={{
+                backgroundColor: 'var(--bg-surface-subtle)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              No external problem link is provided for this roadmap item.
             </div>
           )}
 

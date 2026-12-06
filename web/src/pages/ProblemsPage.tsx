@@ -1,5 +1,15 @@
-import { useMemo, useState } from 'react';
-import { ExternalLink, FileText, Filter, RotateCcw, Search } from 'lucide-react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  FileText,
+  Filter,
+  RotateCcw,
+  Search,
+  X,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
   DEFAULT_PROBLEM_STATUS,
@@ -13,7 +23,20 @@ import {
 import type { ProblemId } from '../domain/bigintJson';
 import { formatDifficultyLabel } from '../domain/analytics';
 import { sanitizeExternalUrl } from '../domain/validators';
+import {
+  filterAndSortProblems,
+  type ProblemSortOption,
+} from '../domain/problemFilters';
 import { ProblemDetailDrawer } from '../components/ProblemDetailDrawer';
+
+type PageSizeOption = 50 | 100 | 0; // 0 = All
+
+const SORT_LABELS: Record<ProblemSortOption, string> = {
+  ORIGINAL: 'Original Order',
+  NAME_ASC: 'Name (A–Z)',
+  DIFFICULTY_ASC: 'Difficulty (1 → 5)',
+  DIFFICULTY_DESC: 'Difficulty (5 → 1)',
+};
 
 export function ProblemsPage() {
   const {
@@ -25,6 +48,7 @@ export function ProblemsPage() {
   } = useApp();
 
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [phaseFilter, setPhaseFilter] = useState('');
   const [topicFilter, setTopicFilter] = useState('');
   const [subtopicFilter, setSubtopicFilter] = useState('');
@@ -33,7 +57,10 @@ export function ProblemsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [revisitFilter, setRevisitFilter] = useState('');
   const [onlyWithNotes, setOnlyWithNotes] = useState(false);
+  const [sortBy, setSortBy] = useState<ProblemSortOption>('ORIGINAL');
 
+  const [pageSize, setPageSize] = useState<PageSizeOption>(50);
+  const [page, setPage] = useState(1);
   const [selectedProblemId, setSelectedProblemId] = useState<ProblemId | null>(null);
 
   const filterOptions = useMemo(() => {
@@ -64,41 +91,141 @@ export function ProblemsPage() {
     };
   }, [masterProblems, phaseFilter, topicFilter]);
 
-  const filteredProblems = useMemo(() => {
-    const query = search.trim().toLowerCase();
+  const filteredProblems = useMemo(
+    () =>
+      filterAndSortProblems(masterProblems, progressMap, {
+        search: deferredSearch,
+        phase: phaseFilter,
+        topic: topicFilter,
+        subtopic: subtopicFilter,
+        difficulty: difficultyFilter,
+        platform: platformFilter,
+        status: statusFilter,
+        revisit: revisitFilter,
+        onlyWithNotes,
+        sortBy,
+      }),
+    [
+      masterProblems,
+      progressMap,
+      deferredSearch,
+      phaseFilter,
+      topicFilter,
+      subtopicFilter,
+      difficultyFilter,
+      platformFilter,
+      statusFilter,
+      revisitFilter,
+      onlyWithNotes,
+      sortBy,
+    ],
+  );
 
-    return masterProblems.filter((problem) => {
-      const record = progressMap.get(problem.problemId);
-      const status = record?.status ?? DEFAULT_PROBLEM_STATUS;
-      const revisit = record?.revisit ?? DEFAULT_REVISIT_STATUS;
-      const notes = record?.notes ?? '';
-
-      if (phaseFilter && problem.phase !== phaseFilter) return false;
-      if (topicFilter && problem.topic !== topicFilter) return false;
-      if (subtopicFilter && problem.subtopic !== subtopicFilter) return false;
-      if (difficultyFilter && problem.difficulty !== difficultyFilter) return false;
-      if (platformFilter && problem.platform !== platformFilter) return false;
-      if (statusFilter && status !== statusFilter) return false;
-      if (revisitFilter && revisit !== revisitFilter) return false;
-      if (onlyWithNotes && notes.trim().length === 0) return false;
-
-      if (query) {
-        const serialText = `${problem.serialNo}${problem.subSerialNo}`.toLowerCase();
-        const matches =
-          problem.problemName.toLowerCase().includes(query) ||
-          problem.topic.toLowerCase().includes(query) ||
-          problem.subtopic.toLowerCase().includes(query) ||
-          problem.phase.toLowerCase().includes(query) ||
-          serialText.includes(query) ||
-          notes.toLowerCase().includes(query);
-        if (!matches) return false;
-      }
-
-      return true;
-    });
+  // Reset pagination whenever filters, search, sort, or page size change
+  useEffect(() => {
+    setPage(1);
   }, [
-    masterProblems,
-    progressMap,
+    deferredSearch,
+    phaseFilter,
+    topicFilter,
+    subtopicFilter,
+    difficultyFilter,
+    platformFilter,
+    statusFilter,
+    revisitFilter,
+    onlyWithNotes,
+    sortBy,
+    pageSize,
+  ]);
+
+  const totalPages = pageSize === 0 ? 1 : Math.max(1, Math.ceil(filteredProblems.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageStartIndex = pageSize === 0 ? 0 : (safePage - 1) * pageSize;
+  const visibleProblems = useMemo(
+    () =>
+      pageSize === 0
+        ? filteredProblems
+        : filteredProblems.slice(pageStartIndex, pageStartIndex + pageSize),
+    [filteredProblems, pageSize, pageStartIndex],
+  );
+
+  const activeFilterChips = useMemo(() => {
+    const chips: Array<{ key: string; label: string; onClear: () => void }> = [];
+    if (search.trim()) {
+      chips.push({ key: 'search', label: `Search: "${search.trim()}"`, onClear: () => setSearch('') });
+    }
+    if (phaseFilter) {
+      chips.push({
+        key: 'phase',
+        label: `Phase: ${phaseFilter}`,
+        onClear: () => {
+          setPhaseFilter('');
+          setTopicFilter('');
+          setSubtopicFilter('');
+        },
+      });
+    }
+    if (topicFilter) {
+      chips.push({
+        key: 'topic',
+        label: `Topic: ${topicFilter}`,
+        onClear: () => {
+          setTopicFilter('');
+          setSubtopicFilter('');
+        },
+      });
+    }
+    if (subtopicFilter) {
+      chips.push({
+        key: 'subtopic',
+        label: `Subtopic: ${subtopicFilter}`,
+        onClear: () => setSubtopicFilter(''),
+      });
+    }
+    if (difficultyFilter) {
+      chips.push({
+        key: 'difficulty',
+        label: formatDifficultyLabel(difficultyFilter),
+        onClear: () => setDifficultyFilter(''),
+      });
+    }
+    if (platformFilter) {
+      chips.push({
+        key: 'platform',
+        label: `Platform: ${platformFilter}`,
+        onClear: () => setPlatformFilter(''),
+      });
+    }
+    if (statusFilter) {
+      chips.push({
+        key: 'status',
+        label: `Status: ${statusFilter}`,
+        onClear: () => setStatusFilter(''),
+      });
+    }
+    if (revisitFilter) {
+      chips.push({
+        key: 'revisit',
+        label: `Revisit: ${revisitFilter}`,
+        onClear: () => setRevisitFilter(''),
+      });
+    }
+    if (onlyWithNotes) {
+      chips.push({
+        key: 'notes',
+        label: 'Has Notes',
+        onClear: () => setOnlyWithNotes(false),
+      });
+    }
+    if (sortBy !== 'ORIGINAL') {
+      chips.push({
+        key: 'sort',
+        label: `Sort: ${SORT_LABELS[sortBy]}`,
+        onClear: () => setSortBy('ORIGINAL'),
+      });
+    }
+    return chips;
+  }, [
     search,
     phaseFilter,
     topicFilter,
@@ -108,21 +235,10 @@ export function ProblemsPage() {
     statusFilter,
     revisitFilter,
     onlyWithNotes,
+    sortBy,
   ]);
 
-  const activeFiltersCount = [
-    search.trim(),
-    phaseFilter,
-    topicFilter,
-    subtopicFilter,
-    difficultyFilter,
-    platformFilter,
-    statusFilter,
-    revisitFilter,
-    onlyWithNotes ? 'notes' : '',
-  ].filter(Boolean).length;
-
-  const clearFilters = () => {
+  const clearFilters = useCallback(() => {
     setSearch('');
     setPhaseFilter('');
     setTopicFilter('');
@@ -132,7 +248,26 @@ export function ProblemsPage() {
     setStatusFilter('');
     setRevisitFilter('');
     setOnlyWithNotes(false);
-  };
+    setSortBy('ORIGINAL');
+  }, []);
+
+  const handleOpenProblem = useCallback((id: ProblemId) => {
+    setSelectedProblemId(id);
+  }, []);
+
+  const handleChangeStatus = useCallback(
+    (id: ProblemId, nextStatus: ProblemStatus) => {
+      void updateProblemStatus(id, nextStatus);
+    },
+    [updateProblemStatus],
+  );
+
+  const handleChangeRevisit = useCallback(
+    (id: ProblemId, nextRevisit: RevisitStatus) => {
+      void updateProblemRevisit(id, nextRevisit);
+    },
+    [updateProblemRevisit],
+  );
 
   const selectedProblem: MasterProblem | null = useMemo(
     () => masterProblems.find((p) => p.problemId === selectedProblemId) ?? null,
@@ -150,7 +285,7 @@ export function ProblemsPage() {
           </p>
         </div>
 
-        {activeFiltersCount > 0 && (
+        {activeFilterChips.length > 0 && (
           <button
             type="button"
             onClick={clearFilters}
@@ -162,12 +297,12 @@ export function ProblemsPage() {
             }}
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Clear {activeFiltersCount} filter{activeFiltersCount === 1 ? '' : 's'}
+            Clear all ({activeFilterChips.length})
           </button>
         )}
       </div>
 
-      {/* Search & Filter Toolbar */}
+      {/* Search, Sort & Filter Toolbar */}
       <div
         className="rounded-2xl border p-4 space-y-3"
         style={{
@@ -183,6 +318,7 @@ export function ProblemsPage() {
             />
             <input
               type="search"
+              aria-label="Search problems"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search problem name, #serial, topic, subtopic, or personal notes..."
@@ -195,7 +331,31 @@ export function ProblemsPage() {
             />
           </div>
 
-          <label className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer select-none"
+          <div className="inline-flex items-center gap-1.5">
+            <ArrowUpDown className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--text-secondary)' }} />
+            <select
+              aria-label="Sort problems"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as ProblemSortOption)}
+              className="rounded-lg border px-2.5 py-2 text-xs font-medium focus:outline-none cursor-pointer"
+              style={{
+                backgroundColor:
+                  sortBy !== 'ORIGINAL' ? 'var(--accent-container)' : 'var(--bg-surface-subtle)',
+                borderColor: 'var(--border-strong)',
+                color:
+                  sortBy !== 'ORIGINAL' ? 'var(--accent-on-container)' : 'var(--text-primary)',
+              }}
+            >
+              {(Object.keys(SORT_LABELS) as ProblemSortOption[]).map((key) => (
+                <option key={key} value={key}>
+                  Sort: {SORT_LABELS[key]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <label
+            className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer select-none"
             style={{
               backgroundColor: onlyWithNotes ? 'var(--accent-container)' : 'var(--bg-surface-subtle)',
               borderColor: 'var(--border-strong)',
@@ -266,9 +426,31 @@ export function ProblemsPage() {
             options={REVISIT_STATUSES.map((r) => ({ value: r, label: r }))}
           />
         </div>
+
+        {/* Individual removable filter chips */}
+        {activeFilterChips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {activeFilterChips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={chip.onClear}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer transition-opacity hover:opacity-80"
+                style={{
+                  backgroundColor: 'var(--accent-container)',
+                  color: 'var(--accent-on-container)',
+                }}
+                aria-label={`Remove filter ${chip.label}`}
+              >
+                <span>{chip.label}</span>
+                <X className="h-3 w-3" />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Problems Table (Desktop) / Cards (Mobile) */}
+      {/* Problems Table */}
       {filteredProblems.length === 0 ? (
         <div
           className="rounded-2xl border p-12 text-center space-y-2"
@@ -312,155 +494,101 @@ export function ProblemsPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredProblems.map((problem) => {
+                {visibleProblems.map((problem) => {
                   const record = progressMap.get(problem.problemId);
                   const status = record?.status ?? DEFAULT_PROBLEM_STATUS;
                   const revisit = record?.revisit ?? DEFAULT_REVISIT_STATUS;
                   const hasNotes = Boolean(record?.notes && record.notes.trim().length > 0);
-                  const safeUrl = sanitizeExternalUrl(problem.problemUrl);
-
                   return (
-                    <tr
+                    <ProblemTableRow
                       key={problem.problemId}
-                      className="border-b last:border-b-0 transition-colors"
-                      style={{ borderColor: 'var(--border-subtle)' }}
-                    >
-                      <td
-                        className="px-4 py-3 font-mono-code text-xs align-middle"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        {problem.serialNo}
-                        {problem.subSerialNo}
-                      </td>
-
-                      <td className="px-4 py-3 align-middle">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedProblemId(problem.problemId)}
-                            className="text-left font-medium hover:underline cursor-pointer"
-                          >
-                            {problem.problemName}
-                          </button>
-                          {safeUrl && (
-                            <a
-                              href={safeUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="shrink-0 opacity-65 hover:opacity-100"
-                              style={{ color: 'var(--accent-primary)' }}
-                              title={`Open on ${problem.platform}`}
-                              aria-label={`Open ${problem.problemName} on ${problem.platform}`}
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" />
-                            </a>
-                          )}
-                        </div>
-                        <div className="mt-0.5 text-[11px] md:hidden" style={{ color: 'var(--text-secondary)' }}>
-                          {problem.topic} &bull; {problem.platform} &bull; L{problem.difficulty}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3 hidden md:table-cell align-middle">
-                        <div className="text-xs font-medium">{problem.topic}</div>
-                        <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                          {problem.phase}
-                          {problem.subtopic ? ` • ${problem.subtopic}` : ''}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3 hidden xl:table-cell align-middle">
-                        <span
-                          className="inline-block rounded-md px-2 py-0.5 text-[11px] font-medium"
-                          style={{
-                            backgroundColor: 'var(--bg-surface-subtle)',
-                            color: 'var(--text-secondary)',
-                          }}
-                        >
-                          {problem.platform} &bull; L{problem.difficulty}
-                        </span>
-                      </td>
-
-                      <td className="px-4 py-3 align-middle">
-                        <select
-                          aria-label={`Status for ${problem.problemName}`}
-                          value={status}
-                          onChange={(e) =>
-                            void updateProblemStatus(
-                              problem.problemId,
-                              e.target.value as ProblemStatus,
-                            )
-                          }
-                          className="w-full rounded-lg border px-2.5 py-1.5 text-xs font-medium focus:outline-none cursor-pointer"
-                          style={statusSelectStyle(status)}
-                        >
-                          {PROBLEM_STATUSES.map((s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-
-                      <td className="px-4 py-3 align-middle">
-                        <select
-                          aria-label={`Revisit flag for ${problem.problemName}`}
-                          value={revisit}
-                          onChange={(e) =>
-                            void updateProblemRevisit(
-                              problem.problemId,
-                              e.target.value as RevisitStatus,
-                            )
-                          }
-                          className="w-full rounded-lg border px-2.5 py-1.5 text-xs focus:outline-none cursor-pointer"
-                          style={{
-                            backgroundColor:
-                              revisit === 'Revisit' || revisit === 'Can Revisit'
-                                ? 'var(--status-tried-bg)'
-                                : 'var(--bg-surface-subtle)',
-                            borderColor: 'var(--border-strong)',
-                            color:
-                              revisit === 'Revisit' || revisit === 'Can Revisit'
-                                ? 'var(--status-tried-fg)'
-                                : 'var(--text-primary)',
-                          }}
-                        >
-                          {REVISIT_STATUSES.map((r) => (
-                            <option key={r} value={r}>
-                              {r}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-
-                      <td className="px-4 py-3 text-right align-middle">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedProblemId(problem.problemId)}
-                          className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer"
-                          style={
-                            hasNotes
-                              ? {
-                                  backgroundColor: 'var(--accent-container)',
-                                  borderColor: 'transparent',
-                                  color: 'var(--accent-on-container)',
-                                }
-                              : {
-                                  backgroundColor: 'transparent',
-                                  borderColor: 'var(--border-subtle)',
-                                  color: 'var(--text-secondary)',
-                                }
-                          }
-                        >
-                          <FileText className="h-3.5 w-3.5" />
-                          {hasNotes ? 'View' : 'Add'}
-                        </button>
-                      </td>
-                    </tr>
+                      problem={problem}
+                      status={status}
+                      revisit={revisit}
+                      hasNotes={hasNotes}
+                      onOpen={handleOpenProblem}
+                      onChangeStatus={handleChangeStatus}
+                      onChangeRevisit={handleChangeRevisit}
+                    />
                   );
                 })}
               </tbody>
             </table>
+          </div>
+
+          {/* Pagination Footer */}
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-xs"
+            style={{
+              backgroundColor: 'var(--bg-surface-subtle)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <span>
+                Showing{' '}
+                <strong style={{ color: 'var(--text-primary)' }}>
+                  {pageStartIndex + 1}–{Math.min(pageStartIndex + visibleProblems.length, filteredProblems.length)}
+                </strong>{' '}
+                of <strong style={{ color: 'var(--text-primary)' }}>{filteredProblems.length}</strong>
+              </span>
+              <span aria-hidden="true">&bull;</span>
+              <label className="inline-flex items-center gap-1.5">
+                <span>Rows:</span>
+                <select
+                  aria-label="Problems per page"
+                  value={pageSize}
+                  onChange={(e) => setPageSize(Number(e.target.value) as PageSizeOption)}
+                  className="rounded-md border px-2 py-1 text-xs cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                  <option value={0}>All ({filteredProblems.length})</option>
+                </select>
+              </label>
+            </div>
+
+            {pageSize !== 0 && totalPages > 1 && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-medium disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Prev
+                </button>
+                <span className="font-mono-code">
+                  Page {safePage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-medium disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  Next
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -482,6 +610,157 @@ export function ProblemsPage() {
     </div>
   );
 }
+
+interface ProblemTableRowProps {
+  problem: MasterProblem;
+  status: ProblemStatus;
+  revisit: RevisitStatus;
+  hasNotes: boolean;
+  onOpen: (id: ProblemId) => void;
+  onChangeStatus: (id: ProblemId, status: ProblemStatus) => void;
+  onChangeRevisit: (id: ProblemId, revisit: RevisitStatus) => void;
+}
+
+const ProblemTableRow = React.memo(function ProblemTableRow({
+  problem,
+  status,
+  revisit,
+  hasNotes,
+  onOpen,
+  onChangeStatus,
+  onChangeRevisit,
+}: ProblemTableRowProps) {
+  const safeUrl = sanitizeExternalUrl(problem.problemUrl);
+
+  return (
+    <tr
+      className="border-b last:border-b-0 transition-colors"
+      style={{ borderColor: 'var(--border-subtle)' }}
+    >
+      <td
+        className="px-4 py-3 font-mono-code text-xs align-middle"
+        style={{ color: 'var(--text-secondary)' }}
+      >
+        {problem.serialNo}
+        {problem.subSerialNo}
+      </td>
+
+      <td className="px-4 py-3 align-middle">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onOpen(problem.problemId)}
+            className="text-left font-medium hover:underline cursor-pointer"
+          >
+            {problem.problemName}
+          </button>
+          {safeUrl && (
+            <a
+              href={safeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 opacity-65 hover:opacity-100"
+              style={{ color: 'var(--accent-primary)' }}
+              title={`Open on ${problem.platform}`}
+              aria-label={`Open ${problem.problemName} on ${problem.platform}`}
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          )}
+        </div>
+        <div className="mt-0.5 text-[11px] md:hidden" style={{ color: 'var(--text-secondary)' }}>
+          {problem.topic} &bull; {problem.platform} &bull; L{problem.difficulty}
+        </div>
+      </td>
+
+      <td className="px-4 py-3 hidden md:table-cell align-middle">
+        <div className="text-xs font-medium">{problem.topic}</div>
+        <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+          {problem.phase}
+          {problem.subtopic ? ` • ${problem.subtopic}` : ''}
+        </div>
+      </td>
+
+      <td className="px-4 py-3 hidden xl:table-cell align-middle">
+        <span
+          className="inline-block rounded-md px-2 py-0.5 text-[11px] font-medium"
+          style={{
+            backgroundColor: 'var(--bg-surface-subtle)',
+            color: 'var(--text-secondary)',
+          }}
+        >
+          {problem.platform} &bull; L{problem.difficulty}
+        </span>
+      </td>
+
+      <td className="px-4 py-3 align-middle">
+        <select
+          aria-label={`Status for ${problem.problemName}`}
+          value={status}
+          onChange={(e) => onChangeStatus(problem.problemId, e.target.value as ProblemStatus)}
+          className="w-full rounded-lg border px-2.5 py-1.5 text-xs font-medium focus:outline-none cursor-pointer"
+          style={statusSelectStyle(status)}
+        >
+          {PROBLEM_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+      </td>
+
+      <td className="px-4 py-3 align-middle">
+        <select
+          aria-label={`Revisit flag for ${problem.problemName}`}
+          value={revisit}
+          onChange={(e) => onChangeRevisit(problem.problemId, e.target.value as RevisitStatus)}
+          className="w-full rounded-lg border px-2.5 py-1.5 text-xs focus:outline-none cursor-pointer"
+          style={{
+            backgroundColor:
+              revisit === 'Revisit' || revisit === 'Can Revisit'
+                ? 'var(--status-tried-bg)'
+                : 'var(--bg-surface-subtle)',
+            borderColor: 'var(--border-strong)',
+            color:
+              revisit === 'Revisit' || revisit === 'Can Revisit'
+                ? 'var(--status-tried-fg)'
+                : 'var(--text-primary)',
+          }}
+        >
+          {REVISIT_STATUSES.map((r) => (
+            <option key={r} value={r}>
+              {r}
+            </option>
+          ))}
+        </select>
+      </td>
+
+      <td className="px-4 py-3 text-right align-middle">
+        <button
+          type="button"
+          onClick={() => onOpen(problem.problemId)}
+          className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer"
+          style={
+            hasNotes
+              ? {
+                  backgroundColor: 'var(--accent-container)',
+                  borderColor: 'transparent',
+                  color: 'var(--accent-on-container)',
+                }
+              : {
+                  backgroundColor: 'transparent',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-secondary)',
+                }
+          }
+        >
+          <FileText className="h-3.5 w-3.5" />
+          {hasNotes ? 'View' : 'Add'}
+        </button>
+      </td>
+    </tr>
+  );
+});
 
 function FilterSelect({
   label,
