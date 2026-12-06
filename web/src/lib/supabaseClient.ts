@@ -16,13 +16,21 @@ export interface SupabaseEnvConfig {
 }
 
 export function readSupabaseEnvConfig(): SupabaseEnvConfig {
-  const url = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
+  const rawUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
+  const url = rawUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
   const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
   return { url, anonKey };
 }
 
 export function isSupabaseConfigured(config: SupabaseEnvConfig = readSupabaseEnvConfig()): boolean {
-  return config.url.startsWith('https://') && config.anonKey.length > 20;
+  if (!config.url || !config.anonKey || config.anonKey.length <= 20) return false;
+  if (config.url.includes('<') || config.url.includes('your-project-id')) return false;
+  try {
+    const parsed = new URL(config.url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
 }
 
 /**
