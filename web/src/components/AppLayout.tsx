@@ -1,0 +1,395 @@
+import { useState } from 'react';
+import { NavLink, Outlet } from 'react-router-dom';
+import {
+  BookmarkCheck,
+  Code2,
+  HardDriveDownload,
+  LayoutDashboard,
+  ListChecks,
+  LogOut,
+  Menu,
+  Monitor,
+  Moon,
+  ShieldAlert,
+  Sun,
+  User,
+  X,
+} from 'lucide-react';
+import { useApp, type LogoutPreflightSummary } from '../context/AppContext';
+import { useTheme } from '../context/ThemeContext';
+import { SyncStatusPill } from './SyncStatusPill';
+import { SupersededEditsBanner } from './SupersededEditsBanner';
+
+export function AppLayout() {
+  const {
+    profile,
+    masterProblems,
+    quarantinedEdits,
+    analytics,
+    syncStatus,
+    authExpiredMessage,
+    syncNow,
+    getLogoutPreflight,
+    confirmSignOut,
+    reapplySupersededOfflineEdits,
+    discardSupersededOfflineEdits,
+  } = useApp();
+  const { mode, cycleMode } = useTheme();
+
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [logoutModal, setLogoutModal] = useState<LogoutPreflightSummary | null>(null);
+  const [logoutBusy, setLogoutBusy] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+
+  const openLogoutModal = async () => {
+    setLogoutError(null);
+    const summary = await getLogoutPreflight();
+    setLogoutModal(summary);
+  };
+
+  const executeLogout = async (syncBeforeSignOut: boolean) => {
+    setLogoutBusy(true);
+    setLogoutError(null);
+    try {
+      const result = await confirmSignOut({ syncBeforeSignOut });
+      if (result.completed) {
+        setLogoutModal(null);
+      } else if (result.warning) {
+        setLogoutError(result.warning);
+      }
+    } finally {
+      setLogoutBusy(false);
+    }
+  };
+
+  const navItems = [
+    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/problems', label: 'Problems', icon: ListChecks, badge: `${analytics.completedProblems}/${analytics.totalProblems || 502}` },
+    {
+      to: '/revisit',
+      label: 'Revisit Queue',
+      icon: BookmarkCheck,
+      badge: analytics.revisitActionableCount > 0 ? String(analytics.revisitActionableCount) : undefined,
+    },
+    { to: '/backup', label: 'Backup & Restore', icon: HardDriveDownload },
+    { to: '/profile', label: 'Profile', icon: User },
+  ];
+
+  const ThemeIcon = mode === 'dark' ? Moon : mode === 'light' ? Sun : Monitor;
+  const themeLabel = mode === 'dark' ? 'Dark' : mode === 'light' ? 'Light' : 'System';
+
+  const SidebarContent = ({ onNavigate }: { onNavigate?: () => void }) => (
+    <div className="flex h-full flex-col">
+      {/* Brand */}
+      <div
+        className="flex items-center gap-2.5 border-b px-5 py-4"
+        style={{ borderColor: 'var(--border-subtle)' }}
+      >
+        <div
+          className="flex h-9 w-9 items-center justify-center rounded-xl text-white"
+          style={{ backgroundColor: 'var(--accent-primary)' }}
+        >
+          <Code2 className="h-5 w-5" />
+        </div>
+        <div className="min-w-0">
+          <div className="text-sm font-bold tracking-tight">DSA Tracker</div>
+          <div className="truncate text-xs" style={{ color: 'var(--text-secondary)' }}>
+            @{profile?.username ?? 'account'}
+          </div>
+        </div>
+      </div>
+
+      {/* Navigation links */}
+      <nav className="flex-1 space-y-1 p-3" aria-label="Main navigation">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              onClick={onNavigate}
+              className="flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors"
+              style={({ isActive }) =>
+                isActive
+                  ? {
+                      backgroundColor: 'var(--accent-container)',
+                      color: 'var(--accent-on-container)',
+                    }
+                  : {
+                      color: 'var(--text-secondary)',
+                    }
+              }
+            >
+              <span className="flex items-center gap-2.5">
+                <Icon className="h-4 w-4 shrink-0" />
+                {item.label}
+              </span>
+              {item.badge && (
+                <span
+                  className="rounded-full px-2 py-0.5 text-[11px] font-mono-code font-medium"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </NavLink>
+          );
+        })}
+      </nav>
+
+      {/* Bottom controls */}
+      <div
+        className="border-t p-3 space-y-2"
+        style={{ borderColor: 'var(--border-subtle)' }}
+      >
+        <button
+          type="button"
+          onClick={cycleMode}
+          className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer"
+          style={{
+            borderColor: 'var(--border-subtle)',
+            backgroundColor: 'var(--bg-surface-subtle)',
+            color: 'var(--text-primary)',
+          }}
+        >
+          <span className="inline-flex items-center gap-2">
+            <ThemeIcon className="h-3.5 w-3.5" />
+            Theme
+          </span>
+          <span style={{ color: 'var(--text-secondary)' }}>{themeLabel}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void openLogoutModal()}
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer"
+          style={{ color: 'var(--status-error-fg)' }}
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          Sign Out
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen" style={{ backgroundColor: 'var(--bg-canvas)' }}>
+      {/* Desktop sidebar */}
+      <aside
+        className="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col border-r"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        <SidebarContent />
+      </aside>
+
+      {/* Mobile slide-over nav */}
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 z-50 flex lg:hidden bg-black/40"
+          onClick={() => setMobileNavOpen(false)}
+        >
+          <div
+            className="relative flex w-72 max-w-[85vw] flex-col border-r shadow-xl"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(false)}
+              className="absolute right-3 top-3.5 inline-flex h-8 w-8 items-center justify-center rounded-lg"
+              style={{ color: 'var(--text-secondary)' }}
+              aria-label="Close navigation menu"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <SidebarContent onNavigate={() => setMobileNavOpen(false)} />
+          </div>
+        </div>
+      )}
+
+      {/* Main area */}
+      <div className="flex flex-1 flex-col lg:pl-64 min-w-0">
+        {/* Top bar */}
+        <header
+          className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b px-4 py-3 sm:px-6"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border lg:hidden cursor-pointer"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
+              }}
+              aria-label="Open navigation menu"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+            <div className="text-sm font-semibold truncate lg:hidden">DSA Tracker</div>
+            <div className="hidden lg:flex items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
+              <span>Real-time multi-device sync active</span>
+              <span>&bull;</span>
+              <span className="font-mono-code">
+                {analytics.completedProblems}/{analytics.totalProblems || 502} Done
+              </span>
+            </div>
+          </div>
+
+          <SyncStatusPill
+            snapshot={syncStatus}
+            onSyncNow={() => void syncNow(false)}
+          />
+        </header>
+
+        {/* Main content */}
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 space-y-5">
+          {authExpiredMessage && (
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-sm"
+              style={{
+                backgroundColor: 'var(--status-error-bg)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--status-error-fg)',
+              }}
+              role="alert"
+            >
+              <div className="flex items-center gap-2.5">
+                <ShieldAlert className="h-5 w-5 shrink-0" />
+                <span>{authExpiredMessage}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void openLogoutModal()}
+                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                style={{ backgroundColor: 'var(--status-error-fg)' }}
+              >
+                Sign In Again
+              </button>
+            </div>
+          )}
+
+          <SupersededEditsBanner
+            edits={quarantinedEdits}
+            masterProblems={masterProblems}
+            onReapply={reapplySupersededOfflineEdits}
+            onDiscard={discardSupersededOfflineEdits}
+          />
+
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Safe Logout Confirmation Modal */}
+      {logoutModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => !logoutBusy && setLogoutModal(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border p-6 shadow-xl space-y-4"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-base font-semibold">Sign out of DSA Tracker?</h3>
+
+            {logoutModal.pendingCount > 0 || logoutModal.quarantinedCount > 0 ? (
+              <div
+                className="rounded-xl border p-3.5 text-xs space-y-1.5"
+                style={{
+                  backgroundColor: 'var(--status-tried-bg)',
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--status-tried-fg)',
+                }}
+              >
+                <p className="font-semibold">Unsynchronized local changes detected</p>
+                {logoutModal.pendingCount > 0 && (
+                  <p>
+                    &bull; {logoutModal.pendingCount} pending progress edit
+                    {logoutModal.pendingCount === 1 ? '' : 's'} have not been uploaded to Supabase yet.
+                  </p>
+                )}
+                {logoutModal.quarantinedCount > 0 && (
+                  <p>
+                    &bull; {logoutModal.quarantinedCount} superseded offline edit
+                    {logoutModal.quarantinedCount === 1 ? '' : 's'} are waiting for review.
+                  </p>
+                )}
+                <p>
+                  Signing out clears this browser&apos;s local cache for your privacy. Sync first to
+                  avoid losing unsaved edits.
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                All progress is synchronized with Supabase. Signing out will clear your cached
+                progress from this browser.
+              </p>
+            )}
+
+            {logoutError && (
+              <p className="text-xs font-medium" style={{ color: 'var(--status-error-fg)' }}>
+                {logoutError}
+              </p>
+            )}
+
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={logoutBusy}
+                onClick={() => setLogoutModal(null)}
+                className="rounded-lg border px-3.5 py-2 text-xs font-medium cursor-pointer"
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                Cancel
+              </button>
+
+              {logoutModal.pendingCount > 0 && logoutModal.isOnline && (
+                <button
+                  type="button"
+                  disabled={logoutBusy}
+                  onClick={() => void executeLogout(true)}
+                  className="rounded-lg px-3.5 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                  style={{ backgroundColor: 'var(--accent-primary)' }}
+                >
+                  {logoutBusy ? 'Syncing...' : 'Sync & Sign Out'}
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={logoutBusy}
+                onClick={() => void executeLogout(false)}
+                className="rounded-lg px-3.5 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                style={{ backgroundColor: 'var(--status-error-fg)' }}
+              >
+                {logoutModal.pendingCount > 0 || logoutModal.quarantinedCount > 0
+                  ? 'Discard Local & Sign Out'
+                  : 'Sign Out'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

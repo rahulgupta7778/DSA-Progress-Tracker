@@ -1,0 +1,410 @@
+import React, { useState } from 'react';
+import { AlertCircle, CheckCircle2, Code2, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import {
+  normalizeEmail,
+  normalizeUsername,
+  validateCloudPassword,
+  validateDateOfBirthIso,
+  validateEmail,
+  validateUsername,
+} from '../domain/validators';
+
+type AuthTab = 'signin' | 'signup';
+
+export function AuthPage() {
+  const { isConfigured, signIn, signUp } = useApp();
+  const [tab, setTab] = useState<AuthTab>('signin');
+
+  // Sign In fields (Email, Password)
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+
+  // Create Account fields (strictly Username, Email, Password, Date of Birth — NO Full Name!)
+  const [regUsername, setRegUsername] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regDob, setRegDob] = useState('');
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+
+  const switchTab = (next: AuthTab) => {
+    setTab(next);
+    setErrorMessage(null);
+    setInfoMessage(null);
+  };
+
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setInfoMessage(null);
+
+    const emailErr = validateEmail(loginEmail);
+    if (emailErr) {
+      setErrorMessage(emailErr);
+      return;
+    }
+    if (!loginPassword) {
+      setErrorMessage('Password is required.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await signIn({
+        email: normalizeEmail(loginEmail),
+        password: loginPassword,
+      });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to sign in right now.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setInfoMessage(null);
+
+    const usernameErr = validateUsername(regUsername);
+    if (usernameErr) {
+      setErrorMessage(usernameErr);
+      return;
+    }
+    const emailErr = validateEmail(regEmail);
+    if (emailErr) {
+      setErrorMessage(emailErr);
+      return;
+    }
+    const passwordErr = validateCloudPassword(regPassword);
+    if (passwordErr) {
+      setErrorMessage(passwordErr);
+      return;
+    }
+    const dobErr = validateDateOfBirthIso(regDob);
+    if (dobErr) {
+      setErrorMessage(dobErr);
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const outcome = await signUp({
+        username: normalizeUsername(regUsername),
+        email: normalizeEmail(regEmail),
+        password: regPassword,
+        dateOfBirthIso: regDob.trim(),
+      });
+      if (outcome.kind === 'email_verification_required') {
+        setInfoMessage(outcome.message);
+        setLoginEmail(outcome.email);
+        setTab('signin');
+      }
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to create account right now.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      className="flex min-h-screen items-center justify-center p-4"
+      style={{ backgroundColor: 'var(--bg-canvas)' }}
+    >
+      <div className="w-full max-w-md space-y-5">
+        {/* Brand header */}
+        <div className="text-center space-y-2">
+          <div
+            className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-sm"
+            style={{ backgroundColor: 'var(--accent-primary)' }}
+          >
+            <Code2 className="h-6 w-6" />
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight">DSA Tracker</h1>
+          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+            Real-time multi-device companion for your 502-problem DSA roadmap
+          </p>
+        </div>
+
+        {!isConfigured && (
+          <div
+            className="rounded-xl border p-4 text-xs space-y-2"
+            style={{
+              backgroundColor: 'var(--status-error-bg)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--status-error-fg)',
+            }}
+          >
+            <p className="font-semibold">Supabase environment variables missing</p>
+            <p>
+              Copy <code className="font-mono-code">web/.env.example</code> to{' '}
+              <code className="font-mono-code">web/.env</code> and set{' '}
+              <code className="font-mono-code">VITE_SUPABASE_URL</code> and{' '}
+              <code className="font-mono-code">VITE_SUPABASE_ANON_KEY</code> from your existing
+              Android DSA Tracker Supabase project, then restart the Vite dev server.
+            </p>
+          </div>
+        )}
+
+        {/* Auth card */}
+        <div
+          className="rounded-2xl border p-6 shadow-xs space-y-5"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          {/* Tabs */}
+          <div
+            className="grid grid-cols-2 rounded-xl p-1"
+            style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
+          >
+            <button
+              type="button"
+              onClick={() => switchTab('signin')}
+              className="rounded-lg py-2 text-sm font-medium transition-colors cursor-pointer"
+              style={
+                tab === 'signin'
+                  ? {
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                    }
+                  : { color: 'var(--text-secondary)' }
+              }
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => switchTab('signup')}
+              className="rounded-lg py-2 text-sm font-medium transition-colors cursor-pointer"
+              style={
+                tab === 'signup'
+                  ? {
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                    }
+                  : { color: 'var(--text-secondary)' }
+              }
+            >
+              Create Account
+            </button>
+          </div>
+
+          {errorMessage && (
+            <div
+              className="flex items-start gap-2 rounded-xl border p-3 text-xs"
+              style={{
+                backgroundColor: 'var(--status-error-bg)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--status-error-fg)',
+              }}
+              role="alert"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          {infoMessage && (
+            <div
+              className="flex items-start gap-2 rounded-xl border p-3 text-xs"
+              style={{
+                backgroundColor: 'var(--status-done-bg)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--status-done-fg)',
+              }}
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{infoMessage}</span>
+            </div>
+          )}
+
+          {tab === 'signin' ? (
+            <form onSubmit={(e) => void handleSignIn(e)} className="space-y-4">
+              <div>
+                <label htmlFor="signin-email" className="block text-xs font-medium mb-1.5">
+                  Email
+                </label>
+                <input
+                  id="signin-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full rounded-lg border px-3.5 py-2.5 text-sm focus:outline-none"
+                  style={{
+                    backgroundColor: 'var(--bg-surface-subtle)',
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--text-primary)',
+                  }}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="signin-password" className="block text-xs font-medium mb-1.5">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="signin-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    required
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="w-full rounded-lg border px-3.5 py-2.5 pr-10 text-sm focus:outline-none"
+                    style={{
+                      backgroundColor: 'var(--bg-surface-subtle)',
+                      borderColor: 'var(--border-strong)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((p) => !p)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 cursor-pointer"
+                    style={{ color: 'var(--text-secondary)' }}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={busy || !isConfigured}
+                className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-white transition-opacity disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                style={{ backgroundColor: 'var(--accent-primary)' }}
+              >
+                {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+                {busy ? 'Signing In...' : 'Sign In'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={(e) => void handleSignUp(e)} className="space-y-4">
+              <div>
+                <label htmlFor="signup-username" className="block text-xs font-medium mb-1.5">
+                  Username
+                </label>
+                <input
+                  id="signup-username"
+                  type="text"
+                  autoComplete="username"
+                  required
+                  value={regUsername}
+                  onChange={(e) => setRegUsername(e.target.value)}
+                  placeholder="3–30 letters, numbers, . _ -"
+                  className="w-full rounded-lg border px-3.5 py-2.5 text-sm focus:outline-none"
+                  style={{
+                    backgroundColor: 'var(--bg-surface-subtle)',
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--text-primary)',
+                  }}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="signup-email" className="block text-xs font-medium mb-1.5">
+                  Email
+                </label>
+                <input
+                  id="signup-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={regEmail}
+                  onChange={(e) => setRegEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full rounded-lg border px-3.5 py-2.5 text-sm focus:outline-none"
+                  style={{
+                    backgroundColor: 'var(--bg-surface-subtle)',
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--text-primary)',
+                  }}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="signup-password" className="block text-xs font-medium mb-1.5">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="signup-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    required
+                    value={regPassword}
+                    onChange={(e) => setRegPassword(e.target.value)}
+                    placeholder="At least 8 characters"
+                    className="w-full rounded-lg border px-3.5 py-2.5 pr-10 text-sm focus:outline-none"
+                    style={{
+                      backgroundColor: 'var(--bg-surface-subtle)',
+                      borderColor: 'var(--border-strong)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((p) => !p)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 cursor-pointer"
+                    style={{ color: 'var(--text-secondary)' }}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="signup-dob" className="block text-xs font-medium mb-1.5">
+                  Date of Birth
+                </label>
+                <input
+                  id="signup-dob"
+                  type="date"
+                  required
+                  value={regDob}
+                  onChange={(e) => setRegDob(e.target.value)}
+                  className="w-full rounded-lg border px-3.5 py-2.5 text-sm focus:outline-none"
+                  style={{
+                    backgroundColor: 'var(--bg-surface-subtle)',
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--text-primary)',
+                  }}
+                />
+                <p className="mt-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  Used to verify identity when changing your password across Android and Web.
+                </p>
+              </div>
+
+              <button
+                type="submit"
+                disabled={busy || !isConfigured}
+                className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-white transition-opacity disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                style={{ backgroundColor: 'var(--accent-primary)' }}
+              >
+                {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+                {busy ? 'Creating Account...' : 'Create Account'}
+              </button>
+            </form>
+          )}
+        </div>
+
+        <p className="text-center text-xs" style={{ color: 'var(--text-secondary)' }}>
+          Sign in with the same account you use in the Android DSA Tracker app.
+        </p>
+      </div>
+    </div>
+  );
+}

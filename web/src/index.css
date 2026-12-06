@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #f6f7f9;
+  --bg-surface: #ffffff;
+  --bg-surface-subtle: #f0f2f7;
+  --bg-surface-hover: #edf0f5;
+  --border-subtle: #e4e8f0;
+  --border-strong: #cdd4e0;
+  --text-primary: #151922;
+  --text-secondary: #5d6575;
+  --accent-primary: #364fc7;
+  --accent-primary-hover: #2b41ab;
+  --accent-container: #e7ecff;
+  --accent-on-container: #1a2870;
+  --status-done-bg: #e6f4ea;
+  --status-done-fg: #1b5e32;
+  --status-tried-bg: #fff4e0;
+  --status-tried-fg: #7a4b00;
+  --status-error-bg: #ffeaea;
+  --status-error-fg: #c92a2a;
+}
+
+.dark {
+  --bg-canvas: #101318;
+  --bg-surface: #171b22;
+  --bg-surface-subtle: #1e232d;
+  --bg-surface-hover: #202632;
+  --border-subtle: #262c39;
+  --border-strong: #3b4354;
+  --text-primary: #eceff4;
+  --text-secondary: #98a2b3;
+  --accent-primary: #748ffc;
+  --accent-primary-hover: #5c7cfa;
+  --accent-container: #232c4d;
+  --accent-on-container: #dce4ff;
+  --status-done-bg: #193324;
+  --status-done-fg: #a7e3b8;
+  --status-tried-bg: #382a14;
+  --status-tried-fg: #f5cf86;
+  --status-error-bg: #421a1a;
+  --status-error-fg: #ff8787;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.font-mono-code {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Custom subtle scrollbars for desktop tables and panels */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
