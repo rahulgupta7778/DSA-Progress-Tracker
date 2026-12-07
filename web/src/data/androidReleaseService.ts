@@ -251,7 +251,8 @@ function readCachedRelease(repo: string, nowMs: number): AndroidReleaseFetchResu
 }
 
 function writeCachedRelease(repo: string, result: AndroidReleaseFetchResult): void {
-  if (result.status === 'error') return;
+  // Only cache found releases so newly published or newly publicized releases appear immediately.
+  if (result.status !== 'available' || !result.release) return;
   try {
     const payload: CachedReleasePayload = {
       repo,
@@ -298,14 +299,43 @@ export async function fetchLatestAndroidApkRelease(options?: {
     });
 
     if (response.status === 404) {
-      const noRelease: AndroidReleaseFetchResult = {
+      // Fallback to /releases in case only a prerelease exists (returns 404 if repo is private or empty)
+      try {
+        const listResp = await fetchFn(
+          `https://api.github.com/repos/${repo}/releases?per_page=5`,
+          {
+            headers: { Accept: 'application/vnd.github+json' },
+            cache: 'no-store',
+          },
+        );
+        if (listResp.ok) {
+          const listJson = (await listResp.json()) as unknown;
+          if (Array.isArray(listJson)) {
+            for (const entry of listJson) {
+              const parsedEntry = parseGithubReleasePayload(entry);
+              if (parsedEntry) {
+                const found: AndroidReleaseFetchResult = {
+                  status: 'available',
+                  release: parsedEntry,
+                  errorMessage: null,
+                  checkedAtMs: nowMs,
+                };
+                writeCachedRelease(repo, found);
+                return found;
+              }
+            }
+          }
+        }
+      } catch {
+        // Ignore fallback failure and treat as no public release available
+      }
+
+      return {
         status: 'no_release_yet',
         release: null,
         errorMessage: null,
         checkedAtMs: nowMs,
       };
-      writeCachedRelease(repo, noRelease);
-      return noRelease;
     }
 
     if (!response.ok) {

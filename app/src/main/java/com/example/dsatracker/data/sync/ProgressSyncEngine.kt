@@ -115,6 +115,9 @@ class ProgressSyncEngine(
             when (val profileOutcome = profileSyncDelegate.syncProfileForUser(localUser.userId)) {
                 ProfileSyncOutcome.UpToDate -> Unit
                 ProfileSyncOutcome.Updated -> downloadedCount++
+                is ProfileSyncOutcome.AccessRevoked -> {
+                    return@withLock SyncRunResult.AccessRevoked(profileOutcome.reason)
+                }
                 is ProfileSyncOutcome.AuthExpired -> {
                     handleAuthExpired(localUser.userId, profileOutcome.reason)
                     return@withLock SyncRunResult.AuthRequired(profileOutcome.reason)
@@ -149,6 +152,10 @@ class ProgressSyncEngine(
             is UploadBatchOutcome.Completed -> {
                 uploadedCount += uploadOutcome.uploadedCount
                 conflictsResolved += uploadOutcome.conflictsResolved
+            }
+
+            is UploadBatchOutcome.AccessRevoked -> {
+                return@withLock SyncRunResult.AccessRevoked(uploadOutcome.message)
             }
 
             is UploadBatchOutcome.AuthExpired -> {
@@ -188,6 +195,10 @@ class ProgressSyncEngine(
                 }
             }
 
+            is DownloadOutcome.AccessRevoked -> {
+                return@withLock SyncRunResult.AccessRevoked(downloadOutcome.message)
+            }
+
             is DownloadOutcome.AuthExpired -> {
                 handleAuthExpired(localUser.userId, downloadOutcome.message)
                 return@withLock SyncRunResult.AuthRequired(downloadOutcome.message)
@@ -213,6 +224,10 @@ class ProgressSyncEngine(
                 is UploadBatchOutcome.Completed -> {
                     uploadedCount += followUpUpload.uploadedCount
                     conflictsResolved += followUpUpload.conflictsResolved
+                }
+
+                is UploadBatchOutcome.AccessRevoked -> {
+                    return@withLock SyncRunResult.AccessRevoked(followUpUpload.message)
                 }
 
                 is UploadBatchOutcome.AuthExpired -> {
@@ -301,12 +316,14 @@ class ProgressSyncEngine(
 
         val activeCloudIds = activeIdsResult.getOrElse { error ->
             if (error is CancellationException) throw error
-            return if (isAuthError(error)) {
-                val msg = error.message ?: "Your cloud session expired. Sign in again to synchronize."
-                handleAuthExpired(user.userId, msg)
-                SyncRunResult.AuthRequired(msg)
-            } else {
-                SyncRunResult.TransientFailure(sanitizeErrorMessage(error))
+            return when {
+                error is AccountException.AccessRevoked -> SyncRunResult.AccessRevoked(error.message)
+                isAuthError(error) -> {
+                    val msg = error.message ?: "Your cloud session expired. Sign in again to synchronize."
+                    handleAuthExpired(user.userId, msg)
+                    SyncRunResult.AuthRequired(msg)
+                }
+                else -> SyncRunResult.TransientFailure(sanitizeErrorMessage(error))
             }
         }
 
@@ -672,12 +689,12 @@ class ProgressSyncEngine(
                 limit = DOWNLOAD_PAGE_SIZE,
             )
             val page = pageResult.getOrElse { error ->
-                return if (isAuthError(error)) {
-                    DownloadOutcome.AuthExpired(
+                return when {
+                    error is AccountException.AccessRevoked -> DownloadOutcome.AccessRevoked(error.message)
+                    isAuthError(error) -> DownloadOutcome.AuthExpired(
                         error.message ?: "Your cloud session expired. Sign in again to synchronize.",
                     )
-                } else {
-                    DownloadOutcome.Failed(sanitizeErrorMessage(error))
+                    else -> DownloadOutcome.Failed(sanitizeErrorMessage(error))
                 }
             }
 
@@ -761,6 +778,9 @@ class ProgressSyncEngine(
         error: Throwable,
     ): UploadBatchOutcome {
         if (error is CancellationException) throw error
+        if (error is AccountException.AccessRevoked) {
+            return UploadBatchOutcome.AccessRevoked(error.message)
+        }
         if (isAuthError(error)) {
             return UploadBatchOutcome.AuthExpired(
                 error.message ?: "Your cloud session expired. Sign in again to synchronize.",
@@ -856,6 +876,7 @@ class ProgressSyncEngine(
 
     private sealed interface UploadBatchOutcome {
         data class Completed(val uploadedCount: Int, val conflictsResolved: Int) : UploadBatchOutcome
+        data class AccessRevoked(val message: String) : UploadBatchOutcome
         data class AuthExpired(val message: String) : UploadBatchOutcome
         data class Failed(val message: String) : UploadBatchOutcome
     }
@@ -867,6 +888,7 @@ class ProgressSyncEngine(
             val nextWatermarkIso: String?,
             val queuedMergedUploads: Boolean,
         ) : DownloadOutcome
+        data class AccessRevoked(val message: String) : DownloadOutcome
         data class AuthExpired(val message: String) : DownloadOutcome
         data class Failed(val message: String) : DownloadOutcome
     }

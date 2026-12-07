@@ -1,5 +1,6 @@
 package com.example.dsatracker.data.repository
 
+import com.example.dsatracker.data.dao.SyncDao
 import com.example.dsatracker.data.dao.UserDao
 import com.example.dsatracker.data.dao.UserProgressDao
 import com.example.dsatracker.data.entities.UserEntity
@@ -35,6 +36,7 @@ class UserRepositoryImpl(
     private val userDao: UserDao,
     private val preferencesDataStore: AppPreferencesDataStore,
     private val userProgressDao: UserProgressDao? = null,
+    private val syncDao: SyncDao? = null,
     private val supabaseAuthGateway: SupabaseAuthGateway? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val currentTimeProvider: () -> Long = { System.currentTimeMillis() },
@@ -100,9 +102,42 @@ class UserRepositoryImpl(
         runCatching { userDao.getUnlinkedLocalUserCount() > 0 }.getOrDefault(false)
     }
 
+    override val accessRevokedNotice: Flow<String?>
+        get() = preferencesDataStore.accessRevokedNotice
+
+    override suspend fun clearAccessRevokedNotice() = withContext(ioDispatcher) {
+        preferencesDataStore.setAccessRevokedNotice(null)
+    }
+
     override suspend fun restoreCloudSessionIfAvailable() = withContext(ioDispatcher) {
+        var revokedReason: String? = null
+        var revokedUserId: Long? = null
         accountMutationMutex.withLock {
-            runCatching { cloudCoordinator.restoreCloudSessionIfAvailable(ignoreExplicitSignOut = false) }
+            val result = runCatching {
+                cloudCoordinator.restoreCloudSessionIfAvailable(ignoreExplicitSignOut = false)
+            }.getOrNull()
+            val err = result?.exceptionOrNull()
+            if (err is AccountException.AccessRevoked) {
+                revokedReason = err.message
+                val storedId = runCatching { preferencesDataStore.activeUserId.first() }.getOrNull()
+                val localUser = storedId?.let { userDao.getUserById(it) } ?: userDao.getLatestUser()
+                revokedUserId = localUser?.userId
+            }
+        }
+        val reason = revokedReason
+        if (reason != null) {
+            val uid = revokedUserId
+            if (uid != null) {
+                revokeAndPurgeLocalUser(userId = uid, reason = reason)
+            } else {
+                onUserSignedOutCallback?.invoke()
+                accountMutationMutex.withLock {
+                    cloudCoordinator.signOutCloudQuietly()
+                    preferencesDataStore.clearPendingProfileSync()
+                    preferencesDataStore.clearActiveUserSession()
+                    preferencesDataStore.setAccessRevokedNotice(reason)
+                }
+            }
         }
         Unit
     }
@@ -345,6 +380,24 @@ class UserRepositoryImpl(
             cloudCoordinator.signOutCloudQuietly()
             preferencesDataStore.clearPendingProfileSync()
             preferencesDataStore.clearActiveUserSession()
+        }
+    }
+
+    override suspend fun revokeAndPurgeLocalUser(
+        userId: Long,
+        reason: String,
+    ) = withContext(ioDispatcher) {
+        onUserSignedOutCallback?.invoke()
+        accountMutationMutex.withLock {
+            cloudCoordinator.signOutCloudQuietly()
+            runCatching { userProgressDao?.deleteAllProgressForUser(userId) }
+            runCatching { syncDao?.deleteAllQueueEntriesForUser(userId) }
+            runCatching { syncDao?.deleteSyncStateForUser(userId) }
+            runCatching { userDao.deleteUserById(userId) }
+            runCatching { preferencesDataStore.clearReplacementGenerationState(userId) }
+            runCatching { preferencesDataStore.clearPendingProfileSync(userId) }
+            preferencesDataStore.clearActiveUserSession()
+            preferencesDataStore.setAccessRevokedNotice(reason)
         }
     }
 

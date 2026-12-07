@@ -27,6 +27,7 @@ import {
 import { epochMsToUtcIso, parseIsoToEpochMs } from '../domain/validators';
 import type { OfflineStorage } from './offlineDb';
 import {
+  CloudAccessRevokedError,
   CloudAuthExpiredError,
   mapSupabaseErrorMessage,
   type CloudProgressUploadItem,
@@ -37,14 +38,14 @@ import {
 export type SyncRunOutcome =
   | { kind: 'success'; uploadedCount: number; downloadedCount: number; conflictsResolved: number; quarantinedCount: number }
   | { kind: 'offline' }
-  | { kind: 'auth_expired'; reason: string }
+  | { kind: 'auth_expired'; reason: string; revoked?: boolean }
   | { kind: 'transient_failure'; message: string };
 
 export interface WebSyncEngineListeners {
   onDataChanged: () => void;
   onProfileChanged: (profile: UserProfile) => void;
   onSyncStatusChanged: (snapshot: SyncStatusSnapshot) => void;
-  onAuthExpired: (reason: string) => void;
+  onAuthExpired: (reason: string, options?: { revoked?: boolean }) => void;
 }
 
 const UPLOAD_BATCH_SIZE = 50;
@@ -385,8 +386,9 @@ export class WebSyncEngine {
           await this.storage.setPendingProfileEdit(userId, null);
         } catch (err) {
           if (err instanceof CloudAuthExpiredError) {
-            await this.markAuthExpired(userId, err.message);
-            return { kind: 'auth_expired', reason: err.message };
+            const revoked = err instanceof CloudAccessRevokedError;
+            await this.markAuthExpired(userId, err.message, revoked);
+            return { kind: 'auth_expired', reason: err.message, revoked };
           }
           // Duplicate username -> authoritative cloud username wins; transient -> retry later.
           if (String((err as Error)?.message ?? '').toLowerCase().includes('already taken')) {
@@ -400,8 +402,9 @@ export class WebSyncEngine {
         cloudProfile = await this.gateway.getLiveSessionProfile();
       } catch (err) {
         if (err instanceof CloudAuthExpiredError) {
-          await this.markAuthExpired(userId, err.message);
-          return { kind: 'auth_expired', reason: err.message };
+          const revoked = err instanceof CloudAccessRevokedError;
+          await this.markAuthExpired(userId, err.message, revoked);
+          return { kind: 'auth_expired', reason: err.message, revoked };
         }
         return await this.recordTransientFailure(userId, mapSupabaseErrorMessage(err));
       }
@@ -498,8 +501,9 @@ export class WebSyncEngine {
       };
     } catch (err) {
       if (err instanceof CloudAuthExpiredError) {
-        await this.markAuthExpired(userId, err.message);
-        return { kind: 'auth_expired', reason: err.message };
+        const revoked = err instanceof CloudAccessRevokedError;
+        await this.markAuthExpired(userId, err.message, revoked);
+        return { kind: 'auth_expired', reason: err.message, revoked };
       }
       return await this.recordTransientFailure(userId, mapSupabaseErrorMessage(err));
     } finally {
@@ -899,6 +903,15 @@ export class WebSyncEngine {
           this.scheduleRealtimeReconnect(userId);
         }
       },
+      onProfileDeleted: () => {
+        if (this.activeUserId === userId) {
+          void this.markAuthExpired(
+            userId,
+            'Your access has been revoked and your account data has been permanently removed by the administrator.',
+            true,
+          );
+        }
+      },
       onSubscribed: () => {
         // Recover any events missed during connection/reconnection window automatically.
         if (this.activeUserId === userId && this.isOnlineProvider()) {
@@ -1079,7 +1092,11 @@ export class WebSyncEngine {
     }
   }
 
-  private async markAuthExpired(userId: string, reason: string): Promise<void> {
+  private async markAuthExpired(
+    userId: string,
+    reason: string,
+    revoked = false,
+  ): Promise<void> {
     const now = this.clock();
     await this.storage.markAllPendingAuthRequired(userId, reason, now);
     const meta = await this.storage.getSyncMeta(userId);
@@ -1090,7 +1107,7 @@ export class WebSyncEngine {
         lastSyncError: reason,
       });
     }
-    this.listeners?.onAuthExpired(reason);
+    this.listeners?.onAuthExpired(reason, { revoked });
     await this.emitStatusSnapshot(userId);
   }
 

@@ -250,4 +250,7 @@ interface SyncDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSyncState(state: UserSyncStateEntity)
+
+    @Query("DELETE FROM user_sync_state WHERE user_id = :userId")
+    suspend fun deleteSyncStateForUser(userId: Long): Int
 }

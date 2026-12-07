@@ -253,8 +253,19 @@ class SyncRepositoryImpl(
                 forceRetry = forceRetry,
                 fullPull = fullPull,
             )
-            if (result is SyncRunResult.TransientFailure) {
-                workScheduler.enqueueOneTimeSync()
+            when (result) {
+                is SyncRunResult.AccessRevoked -> {
+                    runCatching {
+                        userRepository.revokeAndPurgeLocalUser(
+                            userId = activeUser.userId,
+                            reason = result.reason,
+                        )
+                    }
+                }
+                is SyncRunResult.TransientFailure -> {
+                    workScheduler.enqueueOneTimeSync()
+                }
+                else -> Unit
             }
             result
         } catch (ce: CancellationException) {

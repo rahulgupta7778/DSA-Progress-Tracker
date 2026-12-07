@@ -127,6 +127,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             userDao = database.userDao(),
             preferencesDataStore = preferencesDataStore,
             userProgressDao = database.userProgressDao(),
+            syncDao = database.syncDao(),
             supabaseAuthGateway = supabaseAuthGateway,
             onCloudSessionReady = { syncRepository.onSessionAuthenticated() },
             onUserSignedOutCallback = { syncRepository.onUserSignedOut() },

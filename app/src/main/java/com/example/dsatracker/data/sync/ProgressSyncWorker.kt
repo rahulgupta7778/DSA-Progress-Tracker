@@ -61,6 +61,7 @@ class ProgressSyncWorker(
 
             is SyncRunResult.AuthRequired,
             is SyncRunResult.AuthMismatch,
+            is SyncRunResult.AccessRevoked,
             -> Result.failure()
         }
     }

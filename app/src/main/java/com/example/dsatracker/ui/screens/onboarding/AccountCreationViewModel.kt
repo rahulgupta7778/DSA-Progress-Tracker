@@ -32,6 +32,8 @@ enum class AuthBackendMode {
 enum class AccountSubmissionError {
     DUPLICATE_ACCOUNT,
     DUPLICATE_EMAIL,
+    EMAIL_NOT_AUTHORIZED,
+    ACCESS_REVOKED,
     INVALID_CREDENTIALS,
     EMAIL_VERIFICATION_REQUIRED,
     NETWORK_ERROR,
@@ -40,7 +42,7 @@ enum class AccountSubmissionError {
 }
 
 data class AccountCreationUiState(
-    val backendMode: AuthBackendMode = AuthBackendMode.LOCAL,
+    val backendMode: AuthBackendMode = AuthBackendMode.CLOUD,
     val isCloudConfigured: Boolean = false,
     val mode: AuthMode = AuthMode.REGISTER,
     val hasExistingLocalProfiles: Boolean = false,
@@ -70,11 +72,7 @@ class AccountCreationViewModel(
 
     private val _uiState = MutableStateFlow(
         AccountCreationUiState(
-            backendMode = if (userRepository.isCloudConfigured) {
-                AuthBackendMode.CLOUD
-            } else {
-                AuthBackendMode.LOCAL
-            },
+            backendMode = AuthBackendMode.CLOUD,
             isCloudConfigured = userRepository.isCloudConfigured,
         ),
     )
@@ -83,6 +81,27 @@ class AccountCreationViewModel(
     init {
         detectExistingLocalProfiles()
         observeDeepLinkAuthentication()
+        observeAccessRevokedNotice()
+    }
+
+    private fun observeAccessRevokedNotice() {
+        viewModelScope.launch {
+            userRepository.accessRevokedNotice.collect { notice ->
+                if (!notice.isNullOrBlank()) {
+                    _uiState.update { state ->
+                        state.copy(
+                            mode = AuthMode.LOGIN,
+                            password = "",
+                            isSubmitting = false,
+                            submissionError = AccountSubmissionError.ACCESS_REVOKED,
+                            submissionErrorDetail = notice,
+                            infoMessage = null,
+                            isAuthenticated = false,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     private fun observeDeepLinkAuthentication() {
@@ -116,11 +135,22 @@ class AccountCreationViewModel(
         }
     }
 
+    private fun clearPersistedRevokedNoticeIfNeeded() {
+        if (_uiState.value.submissionError == AccountSubmissionError.ACCESS_REVOKED) {
+            viewModelScope.launch {
+                runCatching { userRepository.clearAccessRevokedNotice() }
+            }
+        }
+    }
+
     fun onBackendModeChanged(newBackendMode: AuthBackendMode) {
+        // Offline local-only accounts are disabled so every account is verified against the Supabase allowlist.
+        if (newBackendMode != AuthBackendMode.CLOUD) return
         if (_uiState.value.isSubmitting || _uiState.value.backendMode == newBackendMode) return
+        clearPersistedRevokedNoticeIfNeeded()
         _uiState.update { state ->
             state.copy(
-                backendMode = newBackendMode,
+                backendMode = AuthBackendMode.CLOUD,
                 password = "",
                 nameError = null,
                 usernameError = null,
@@ -136,6 +166,7 @@ class AccountCreationViewModel(
 
     fun onModeChanged(newMode: AuthMode) {
         if (_uiState.value.isSubmitting || _uiState.value.mode == newMode) return
+        clearPersistedRevokedNoticeIfNeeded()
         _uiState.update { state ->
             state.copy(
                 mode = newMode,
@@ -153,6 +184,7 @@ class AccountCreationViewModel(
     }
 
     fun onNameChanged(value: String) {
+        clearPersistedRevokedNoticeIfNeeded()
         _uiState.update { state ->
             state.copy(
                 name = value,
@@ -164,6 +196,7 @@ class AccountCreationViewModel(
     }
 
     fun onUsernameChanged(value: String) {
+        clearPersistedRevokedNoticeIfNeeded()
         _uiState.update { state ->
             state.copy(
                 username = value,
@@ -175,6 +208,7 @@ class AccountCreationViewModel(
     }
 
     fun onEmailChanged(value: String) {
+        clearPersistedRevokedNoticeIfNeeded()
         _uiState.update { state ->
             state.copy(
                 email = value,
@@ -187,6 +221,7 @@ class AccountCreationViewModel(
     }
 
     fun onPasswordChanged(value: String) {
+        clearPersistedRevokedNoticeIfNeeded()
         _uiState.update { state ->
             state.copy(
                 password = value,
@@ -198,6 +233,7 @@ class AccountCreationViewModel(
     }
 
     fun onDateOfBirthSelected(utcMillis: Long) {
+        clearPersistedRevokedNoticeIfNeeded()
         val nowMillis = currentTimeProvider()
         val dobError = AccountValidator.validateDateOfBirthMillis(
             utcMillis = utcMillis,
@@ -221,11 +257,8 @@ class AccountCreationViewModel(
     fun submitAccount() {
         val current = _uiState.value
         if (current.isSubmitting || current.isAuthenticated) return
-
-        when (current.backendMode) {
-            AuthBackendMode.CLOUD -> submitCloudAccount(current)
-            AuthBackendMode.LOCAL -> submitLocalAccount(current)
-        }
+        clearPersistedRevokedNoticeIfNeeded()
+        submitCloudAccount(current)
     }
 
     private fun submitCloudAccount(current: AccountCreationUiState) {
@@ -459,6 +492,8 @@ class AccountCreationViewModel(
         return when (error) {
             is AccountException.DuplicateAccount -> AccountSubmissionError.DUPLICATE_ACCOUNT
             is AccountException.DuplicateEmail -> AccountSubmissionError.DUPLICATE_EMAIL
+            is AccountException.EmailNotAuthorized -> AccountSubmissionError.EMAIL_NOT_AUTHORIZED
+            is AccountException.AccessRevoked -> AccountSubmissionError.ACCESS_REVOKED
             is AccountException.InvalidCredentials -> AccountSubmissionError.INVALID_CREDENTIALS
             is AccountException.EmailVerificationRequired -> AccountSubmissionError.EMAIL_VERIFICATION_REQUIRED
             is AccountException.NetworkError -> AccountSubmissionError.NETWORK_ERROR
@@ -469,6 +504,8 @@ class AccountCreationViewModel(
 
     private fun extractSafeErrorDetail(error: Throwable): String? {
         return when (error) {
+            is AccountException.EmailNotAuthorized,
+            is AccountException.AccessRevoked,
             is AccountException.StorageFailure,
             is AccountException.InvalidInput,
             is AccountException.UnauthenticatedCloudSession,

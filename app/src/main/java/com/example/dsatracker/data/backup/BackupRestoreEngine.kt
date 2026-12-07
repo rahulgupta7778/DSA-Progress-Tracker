@@ -77,6 +77,12 @@ class BackupRestoreEngine(
                         syncWarning = "Device is offline. This backup includes your latest local progress and any unsynchronized changes."
                     }
 
+                    is SyncRunResult.AccessRevoked -> {
+                        return@withLock Result.failure(
+                            AccountException.AccessRevoked(syncResult.reason),
+                        )
+                    }
+
                     is SyncRunResult.AuthRequired,
                     is SyncRunResult.AuthMismatch,
                     -> {

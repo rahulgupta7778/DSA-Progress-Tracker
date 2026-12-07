@@ -1226,6 +1226,11 @@ class Phase10BackupRestoreTest {
         override fun observeAllUsers(): Flow<List<UserEntity>> = users.map { it.values.toList() }
         override suspend fun getUserCount(): Int = users.value.size
         override suspend fun getUnlinkedLocalUserCount(): Int = users.value.values.count { it.supabaseUserId.isNullOrBlank() }
+        override suspend fun deleteUserById(userId: Long): Int {
+            val existed = users.value.containsKey(userId)
+            users.value = users.value - userId
+            return if (existed) 1 else 0
+        }
     }
 
     private class InMemoryUserProgressDao : UserProgressDao {
@@ -1358,6 +1363,11 @@ class Phase10BackupRestoreTest {
         override suspend fun getSyncStateForUser(userId: Long): UserSyncStateEntity? = state.value[userId]
         override suspend fun upsertSyncState(state: UserSyncStateEntity) {
             this.state.value = this.state.value + (state.userId to state)
+        }
+        override suspend fun deleteSyncStateForUser(userId: Long): Int {
+            val existed = this.state.value.containsKey(userId)
+            this.state.value = this.state.value - userId
+            return if (existed) 1 else 0
         }
     }
 

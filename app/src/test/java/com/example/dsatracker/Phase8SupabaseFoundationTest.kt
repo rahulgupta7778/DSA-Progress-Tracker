@@ -720,5 +720,10 @@ class Phase8SupabaseFoundationTest {
         override suspend fun getUserCount(): Int = rows.value.size
         override suspend fun getUnlinkedLocalUserCount(): Int =
             rows.value.count { it.supabaseUserId.isNullOrBlank() }
+        override suspend fun deleteUserById(userId: Long): Int {
+            val before = rows.value.size
+            rows.value = rows.value.filterNot { it.userId == userId }
+            return before - rows.value.size
+        }
     }
 }

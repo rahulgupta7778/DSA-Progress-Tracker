@@ -29,6 +29,8 @@ import {
 } from '../domain/models';
 import { OfflineStorage } from '../data/offlineDb';
 import {
+  CloudAccessRevokedError,
+  CloudAuthExpiredError,
   SupabaseCloudGatewayImpl,
   mapSupabaseErrorMessage,
   type SignUpOutcome,
@@ -59,6 +61,8 @@ interface AppContextValue {
   analytics: DashboardAnalytics;
   syncStatus: SyncStatusSnapshot;
   authExpiredMessage: string | null;
+  accessNotice: string | null;
+  clearAccessNotice: () => void;
 
   signUp: (params: {
     username: string;
@@ -146,6 +150,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [quarantinedEdits, setQuarantinedEdits] = useState<QuarantinedOfflineEdit[]>([]);
   const [syncStatus, setSyncStatus] = useState<SyncStatusSnapshot>(DEFAULT_SYNC_SNAPSHOT);
   const [authExpiredMessage, setAuthExpiredMessage] = useState<string | null>(null);
+  const [accessNotice, setAccessNotice] = useState<string | null>(null);
+
+  const clearAccessNotice = useCallback(() => {
+    setAccessNotice(null);
+  }, []);
+
+  const forceRevokeSession = useCallback(async (uid: string | null, reason: string) => {
+    await syncEngineRef.current?.stop();
+    try {
+      await gatewayRef.current?.signOut();
+    } catch {
+      // Best-effort sign-out; proceed to wipe local data regardless.
+    }
+    if (uid && storageRef.current) {
+      try {
+        await storageRef.current.clearUserOfflineData(uid);
+      } catch {
+        // Best-effort local IndexedDB cleanup.
+      }
+    }
+    activeUserIdRef.current = null;
+    setProfile(null);
+    setProgressMap(new Map());
+    setQuarantinedEdits([]);
+    setSyncStatus(DEFAULT_SYNC_SNAPSHOT);
+    setAuthExpiredMessage(null);
+    setAccessNotice(reason);
+  }, []);
 
   const loadLocalStateForUser = useCallback(async (userId: string) => {
     const storage = storageRef.current;
@@ -197,6 +229,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       activeUserIdRef.current = userProfile.id;
       setProfile(userProfile);
       setAuthExpiredMessage(null);
+      setAccessNotice(null);
 
       await Promise.all([loadMasterProblems(), loadLocalStateForUser(userProfile.id)]);
 
@@ -235,14 +268,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setAuthExpiredMessage(null);
         }
       },
-      onAuthExpired: (reason) => {
-        setAuthExpiredMessage(reason);
+      onAuthExpired: (reason, options) => {
+        if (options?.revoked) {
+          void forceRevokeSession(activeUserIdRef.current, reason);
+        } else {
+          setAuthExpiredMessage(reason);
+        }
       },
     });
     return () => {
       engine.setListeners(null);
     };
-  }, [loadLocalStateForUser]);
+  }, [loadLocalStateForUser, forceRevokeSession]);
 
   // Initial session hydration + Supabase Auth state listener
   useEffect(() => {
@@ -272,6 +309,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         try {
           resolvedProfile = await gateway.getLiveSessionProfile();
         } catch (err) {
+          if (err instanceof CloudAccessRevokedError) {
+            if (!cancelled) {
+              await forceRevokeSession(activeUid, err.message);
+            }
+            return;
+          }
           const cachedMeta = await storage.getSyncMeta(activeUid);
           const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
           if (!isOnline && cachedMeta) {
@@ -292,10 +335,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (!cancelled && resolvedProfile) {
           await activateAuthenticatedUser(resolvedProfile);
         }
-      } catch {
+      } catch (err) {
         if (!cancelled) {
-          activeUserIdRef.current = null;
-          setProfile(null);
+          const activeUid = activeUserIdRef.current ?? (await gateway.getActiveAuthUserId().catch(() => null));
+          if (err instanceof CloudAuthExpiredError) {
+            await forceRevokeSession(activeUid, err.message);
+          } else {
+            activeUserIdRef.current = null;
+            setProfile(null);
+          }
         }
       } finally {
         if (!cancelled) {
@@ -323,7 +371,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       authSub.subscription.unsubscribe();
       void syncEngineRef.current?.stop();
     };
-  }, [configured, activateAuthenticatedUser]);
+  }, [configured, activateAuthenticatedUser, forceRevokeSession]);
 
   const signUp = useCallback(
     async (params: {
@@ -577,6 +625,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       analytics,
       syncStatus,
       authExpiredMessage,
+      accessNotice,
+      clearAccessNotice,
       signUp,
       signIn,
       getLogoutPreflight,
@@ -606,6 +656,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       analytics,
       syncStatus,
       authExpiredMessage,
+      accessNotice,
+      clearAccessNotice,
       signUp,
       signIn,
       getLogoutPreflight,

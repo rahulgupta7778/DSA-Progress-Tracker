@@ -77,6 +77,14 @@ sealed class AccountException(
         message: String = "Please sign in with your Supabase email and password to continue.",
     ) : AccountException(message)
 
+    class EmailNotAuthorized(
+        message: String = "This email is not authorized to create an account. Contact the administrator for access.",
+    ) : AccountException(message)
+
+    class AccessRevoked(
+        message: String = "Your access has been revoked and your account data has been permanently removed by the administrator.",
+    ) : AccountException(message)
+
     class InvalidInput(message: String) : AccountException(message)
 
     class UserNotFound(message: String = "User profile was not found.") :

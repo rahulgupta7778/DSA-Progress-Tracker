@@ -862,6 +862,11 @@ class Phase9SyncTest {
         override fun observeAllUsers(): Flow<List<UserEntity>> = users.map { it.values.toList() }
         override suspend fun getUserCount(): Int = users.value.size
         override suspend fun getUnlinkedLocalUserCount(): Int = users.value.values.count { it.supabaseUserId.isNullOrBlank() }
+        override suspend fun deleteUserById(userId: Long): Int {
+            val existed = users.value.containsKey(userId)
+            users.value = users.value - userId
+            return if (existed) 1 else 0
+        }
     }
 
     private class InMemoryUserProgressDao : UserProgressDao {
@@ -1114,6 +1119,12 @@ class Phase9SyncTest {
 
         override suspend fun upsertSyncState(state: UserSyncStateEntity) {
             stateFlow.value = stateFlow.value + (state.userId to state)
+        }
+
+        override suspend fun deleteSyncStateForUser(userId: Long): Int {
+            val existed = stateFlow.value.containsKey(userId)
+            stateFlow.value = stateFlow.value - userId
+            return if (existed) 1 else 0
         }
     }
 

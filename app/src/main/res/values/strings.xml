@@ -57,7 +57,8 @@
     <string name="btn_signing_in">Signing In…</string>
     <string name="local_profile_notice">Stored locally on this device using SQLite. Passwords are stored securely hashed offline.</string>
     <string name="cloud_profile_notice">Authenticated via Supabase Auth. Your password is never stored locally, and your roadmap remains available offline in Room.</string>
-    <string name="cloud_not_configured_banner">Supabase credentials are not configured yet. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in AI Studio Secrets, or continue in Offline Local mode.</string>
+    <string name="cloud_invite_only_notice">Access is invite-only. Only administrator-approved emails can create an account.</string>
+    <string name="cloud_not_configured_banner">Supabase credentials are not configured yet. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in AI Studio Secrets to sign in or create an account.</string>
     <string name="date_picker_title">Select Date of Birth</string>
     <string name="action_confirm">Confirm</string>
     <string name="action_cancel">Cancel</string>
@@ -95,6 +96,8 @@
     <string name="error_network_supabase">Unable to reach Supabase right now. Check your internet connection and try again.</string>
     <string name="error_supabase_not_configured">Supabase is not configured. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in AI Studio Secrets.</string>
     <string name="error_already_linked_cloud">This local account is already linked to a Supabase cloud account.</string>
+    <string name="error_email_not_authorized">This email is not authorized to create an account. Contact the administrator for access.</string>
+    <string name="error_access_revoked">Your access has been revoked and your account data has been permanently removed by the administrator.</string>
     <string name="error_create_account_failed">Unable to complete request. Please try again.</string>
     <string name="error_update_name_failed">Unable to update name locally. Please try again.</string>
     <string name="error_update_username_failed">Unable to update username. Please try again.</string>

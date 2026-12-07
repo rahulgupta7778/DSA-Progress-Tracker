@@ -203,13 +203,13 @@ export function AndroidAppDownloadCard({ variant = 'full' }: AndroidAppDownloadC
           }}
         >
           <p className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-            No Android APK release published yet
+            No public Android APK release found yet
           </p>
           <p>
-            Once an APK release is published to GitHub Releases (for example by running the{' '}
-            <code className="font-mono-code">Build &amp; Publish Android APK Release</code> workflow
-            or pushing a <code className="font-mono-code">v1.0.0</code> tag), the direct download
-            button and update notifications will appear here automatically.
+            Once an APK release is published to a public GitHub Release (for example by running the{' '}
+            <code className="font-mono-code">Build &amp; Publish Android APK Release</code> workflow),
+            the direct download button and update notifications will appear here automatically.
+            Note: GitHub hides releases on private repositories from web browsers.
           </p>
         </div>
       )}

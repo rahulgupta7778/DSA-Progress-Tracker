@@ -403,6 +403,11 @@ class ReplacementGenerationSyncTest {
         override suspend fun updatePasswordHash(userId: Long, passwordHash: String, passwordSalt: String): Int = 1
         override suspend fun linkUserToSupabase(userId: Long, supabaseUserId: String, email: String): Int = 1
         override suspend fun updateCloudProfileFields(userId: Long, fullName: String, username: String, dateOfBirth: String, email: String?): Int = 1
+        override suspend fun deleteUserById(userId: Long): Int {
+            val existed = state.value.containsKey(userId)
+            state.value = state.value - userId
+            return if (existed) 1 else 0
+        }
     }
 
     private class FakeProgressDao : UserProgressDao {
@@ -599,6 +604,12 @@ class ReplacementGenerationSyncTest {
 
         override suspend fun upsertSyncState(state: UserSyncStateEntity) {
             syncState.value = syncState.value + (state.userId to state)
+        }
+
+        override suspend fun deleteSyncStateForUser(userId: Long): Int {
+            val existed = syncState.value.containsKey(userId)
+            syncState.value = syncState.value - userId
+            return if (existed) 1 else 0
         }
     }
 }

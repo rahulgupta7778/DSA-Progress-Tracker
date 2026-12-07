@@ -11,6 +11,7 @@ sealed interface ProfileSyncOutcome {
     data object UpToDate : ProfileSyncOutcome
     data object Updated : ProfileSyncOutcome
     data class AuthExpired(val reason: String) : ProfileSyncOutcome
+    data class AccessRevoked(val reason: String) : ProfileSyncOutcome
     data class TransientFailure(val message: String) : ProfileSyncOutcome
 }
 
@@ -63,6 +64,9 @@ class CloudProfileSyncDelegate(
                     onSuccess = { nameSynced = true },
                     onFailure = { error ->
                         if (error is CancellationException) throw error
+                        if (error is AccountException.AccessRevoked) {
+                            return ProfileSyncOutcome.AccessRevoked(error.message)
+                        }
                         if (error is AccountException.UnauthenticatedCloudSession) {
                             return ProfileSyncOutcome.AuthExpired(
                                 error.message ?: "Your cloud session expired. Sign in again to synchronize.",
@@ -85,6 +89,9 @@ class CloudProfileSyncDelegate(
                     onFailure = { error ->
                         if (error is CancellationException) throw error
                         when (error) {
+                            is AccountException.AccessRevoked -> {
+                                return ProfileSyncOutcome.AccessRevoked(error.message)
+                            }
                             is AccountException.UnauthenticatedCloudSession -> {
                                 return ProfileSyncOutcome.AuthExpired(
                                     error.message ?: "Your cloud session expired. Sign in again to synchronize.",
@@ -113,12 +120,12 @@ class CloudProfileSyncDelegate(
         val liveResult = supabaseAuthGateway.fetchLiveCloudProfile()
         val remote = liveResult.getOrElse { error ->
             if (error is CancellationException) throw error
-            return if (error is AccountException.UnauthenticatedCloudSession) {
-                ProfileSyncOutcome.AuthExpired(
+            return when (error) {
+                is AccountException.AccessRevoked -> ProfileSyncOutcome.AccessRevoked(error.message)
+                is AccountException.UnauthenticatedCloudSession -> ProfileSyncOutcome.AuthExpired(
                     error.message ?: "Your cloud session expired. Sign in again to synchronize.",
                 )
-            } else {
-                ProfileSyncOutcome.TransientFailure(
+                else -> ProfileSyncOutcome.TransientFailure(
                     error.message ?: "Unable to refresh cloud profile right now.",
                 )
             }

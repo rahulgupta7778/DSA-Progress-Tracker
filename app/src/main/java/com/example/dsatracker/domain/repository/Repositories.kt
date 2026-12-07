@@ -51,6 +51,10 @@ interface UserRepository {
         password: String,
     ): Result<UserProfile>
     suspend fun signOutLocalUser()
+    val accessRevokedNotice: Flow<String?>
+        get() = kotlinx.coroutines.flow.flowOf(null)
+    suspend fun clearAccessRevokedNotice() {}
+    suspend fun revokeAndPurgeLocalUser(userId: Long, reason: String) {}
     suspend fun updateName(userId: Long, newName: String): Result<UserProfile>
     suspend fun updateUsername(userId: Long, newUsername: String): Result<UserProfile>
     suspend fun changePassword(

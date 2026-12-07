@@ -14,7 +14,7 @@ import {
 type AuthTab = 'signin' | 'signup';
 
 export function AuthPage() {
-  const { isConfigured, signIn, signUp } = useApp();
+  const { isConfigured, signIn, signUp, accessNotice, clearAccessNotice } = useApp();
   const [tab, setTab] = useState<AuthTab>('signin');
 
   // Sign In fields (Email, Password)
@@ -36,12 +36,14 @@ export function AuthPage() {
     setTab(next);
     setErrorMessage(null);
     setInfoMessage(null);
+    clearAccessNotice();
   };
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
     setInfoMessage(null);
+    clearAccessNotice();
 
     const emailErr = validateEmail(loginEmail);
     if (emailErr) {
@@ -70,6 +72,7 @@ export function AuthPage() {
     e.preventDefault();
     setErrorMessage(null);
     setInfoMessage(null);
+    clearAccessNotice();
 
     const usernameErr = validateUsername(regUsername);
     if (usernameErr) {
@@ -197,7 +200,7 @@ export function AuthPage() {
             </button>
           </div>
 
-          {errorMessage && (
+          {(errorMessage || accessNotice) && (
             <div
               className="flex items-start gap-2 rounded-xl border p-3 text-xs"
               style={{
@@ -208,7 +211,7 @@ export function AuthPage() {
               role="alert"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{errorMessage}</span>
+              <span>{errorMessage ?? accessNotice}</span>
             </div>
           )}
 
@@ -398,6 +401,10 @@ export function AuthPage() {
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 {busy ? 'Creating Account...' : 'Create Account'}
               </button>
+
+              <p className="text-[11px] text-center" style={{ color: 'var(--text-secondary)' }}>
+                Access is invite-only. Only administrator-approved emails can create an account.
+              </p>
             </form>
           )}
         </div>
@@ -405,7 +412,7 @@ export function AuthPage() {
         <AndroidAppDownloadCard variant="compact" />
 
         <p className="text-center text-xs" style={{ color: 'var(--text-secondary)' }}>
-          Sign in with the same account you use in the Android DSA Tracker app.
+          Sign in with your approved DSA Tracker account to sync across Web and Android.
         </p>
       </div>
     </div>

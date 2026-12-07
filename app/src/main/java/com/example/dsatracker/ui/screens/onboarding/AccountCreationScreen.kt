@@ -26,12 +26,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
@@ -180,34 +178,7 @@ fun AccountCreationScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Cloud (Supabase) vs Offline Local switcher
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AuthModeTab(
-                    label = stringResource(R.string.auth_backend_cloud),
-                    icon = Icons.Outlined.CloudQueue,
-                    selected = isCloudMode,
-                    onClick = { viewModel.onBackendModeChanged(AuthBackendMode.CLOUD) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("auth_backend_cloud"),
-                )
-                AuthModeTab(
-                    label = stringResource(R.string.auth_backend_local),
-                    icon = Icons.Outlined.PhoneAndroid,
-                    selected = !isCloudMode,
-                    onClick = { viewModel.onBackendModeChanged(AuthBackendMode.LOCAL) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("auth_backend_local"),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Create Account vs Sign In switcher
+            // Create Account vs Sign In switcher (Supabase Cloud only — invite-only allowlist)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -230,6 +201,25 @@ fun AccountCreationScreen(
                         .weight(1f)
                         .testTag("auth_mode_login"),
                 )
+            }
+
+            if (isRegisterMode) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("cloud_invite_only_banner"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.cloud_invite_only_notice),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
             }
 
             if (isCloudMode && !uiState.isCloudConfigured) {
@@ -370,6 +360,10 @@ fun AccountCreationScreen(
                             stringResource(R.string.error_duplicate_account)
                         AccountSubmissionError.DUPLICATE_EMAIL ->
                             stringResource(R.string.error_duplicate_email)
+                        AccountSubmissionError.EMAIL_NOT_AUTHORIZED ->
+                            detail ?: stringResource(R.string.error_email_not_authorized)
+                        AccountSubmissionError.ACCESS_REVOKED ->
+                            detail ?: stringResource(R.string.error_access_revoked)
                         AccountSubmissionError.INVALID_CREDENTIALS ->
                             stringResource(R.string.error_invalid_credentials)
                         AccountSubmissionError.EMAIL_VERIFICATION_REQUIRED ->
@@ -382,12 +376,30 @@ fun AccountCreationScreen(
                             detail ?: stringResource(R.string.error_create_account_failed)
                     }
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.testTag("account_submission_error"),
-                    )
+                    if (error == AccountSubmissionError.ACCESS_REVOKED || error == AccountSubmissionError.EMAIL_NOT_AUTHORIZED) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("account_submission_error"),
+                        ) {
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(12.dp),
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag("account_submission_error"),
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))

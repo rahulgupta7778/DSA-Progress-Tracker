@@ -67,6 +67,23 @@ class SupabaseAuthGatewayImpl(
             ?: return Result.failure(AccountException.SupabaseNotConfigured())
 
         return try {
+            // Pre-check server-side allowlist RPC so unauthorized emails receive a clear message.
+            // The BEFORE INSERT trigger on auth.users enforces this unbypassably on the server.
+            val emailAllowedResult = runCatching {
+                client.postgrest.rpc(
+                    function = "check_registration_email_allowed",
+                    parameters = buildJsonObject { put("candidate_email", email) },
+                ).decodeAs<Boolean>()
+            }
+            if (emailAllowedResult.isSuccess && emailAllowedResult.getOrNull() == false) {
+                return Result.failure(AccountException.EmailNotAuthorized())
+            }
+            emailAllowedResult.exceptionOrNull()?.let { rpcErr ->
+                if (!SupabaseErrorMapper.isMissingRpcError(rpcErr)) {
+                    return Result.failure(SupabaseErrorMapper.map(rpcErr))
+                }
+            }
+
             val usernameAvailable = runCatching {
                 client.postgrest.rpc(
                     function = "is_username_available",
@@ -156,6 +173,8 @@ class SupabaseAuthGatewayImpl(
                 }.getOrNull()
                 ?: return Result.failure(AccountException.UnauthenticatedCloudSession())
 
+            verifyCurrentUserStillAllowed(client)
+
             val resolved = fetchOrCreateProfileForSession(
                 client = client,
                 userId = userInfo.id,
@@ -164,7 +183,11 @@ class SupabaseAuthGatewayImpl(
             )
             Result.success(resolved)
         } catch (throwable: Throwable) {
-            Result.failure(SupabaseErrorMapper.map(throwable))
+            val mapped = SupabaseErrorMapper.map(throwable)
+            if (mapped is AccountException.AccessRevoked) {
+                runCatching { client.auth.signOut() }
+            }
+            Result.failure(mapped)
         }
     }
 
@@ -178,18 +201,32 @@ class SupabaseAuthGatewayImpl(
             val userInfo = session.user
                 ?: runCatching {
                     client.auth.retrieveUserForCurrentSession(updateSession = true)
-                }.getOrNull()
+                }.getOrElse { err ->
+                    val mapped = SupabaseErrorMapper.map(err)
+                    if (mapped is AccountException.AccessRevoked) {
+                        runCatching { client.auth.signOut() }
+                        return Result.failure(mapped)
+                    }
+                    null
+                }
                 ?: return Result.success(null)
             val email = userInfo.email.orEmpty()
 
             val profile = runCatching {
+                val liveUser = client.auth.retrieveUserForCurrentSession(updateSession = true)
+                verifyCurrentUserStillAllowed(client)
                 fetchOrCreateProfileForSession(
                     client = client,
-                    userId = userInfo.id,
-                    fallbackEmail = email,
-                    metadata = userInfo.userMetadata,
+                    userId = liveUser.id,
+                    fallbackEmail = liveUser.email ?: email,
+                    metadata = liveUser.userMetadata,
                 )
-            }.getOrElse {
+            }.getOrElse { err ->
+                val mapped = SupabaseErrorMapper.map(err)
+                if (mapped is AccountException.AccessRevoked) {
+                    runCatching { client.auth.signOut() }
+                    return Result.failure(mapped)
+                }
                 // Offline fallback: preserve authenticated session metadata without signing out.
                 val metaUsername = userInfo.userMetadata.stringField("username")
                 val metaFullName = userInfo.userMetadata.stringField("full_name")
@@ -290,9 +327,10 @@ class SupabaseAuthGatewayImpl(
             val session = client.auth.currentSessionOrNull()
                 ?: return Result.failure(AccountException.UnauthenticatedCloudSession())
 
-            // Re-verify session live against Supabase Auth so password/session revocations or email
-            // updates made on another device are detected immediately.
+            // Re-verify session live against Supabase Auth so password/session revocations or admin
+            // removals from allowed_emails are detected immediately.
             val liveUser = client.auth.retrieveUserForCurrentSession(updateSession = true)
+            verifyCurrentUserStillAllowed(client)
             val resolvedEmail = liveUser.email ?: session.user?.email.orEmpty()
 
             val profile = fetchOrCreateProfileForSession(
@@ -447,6 +485,23 @@ class SupabaseAuthGatewayImpl(
         }
     }
 
+    private suspend fun verifyCurrentUserStillAllowed(client: SupabaseClient) {
+        val result = runCatching {
+            client.postgrest.rpc(function = "is_current_user_allowed").decodeAs<Boolean>()
+        }
+        if (result.isSuccess && result.getOrNull() == false) {
+            throw AccountException.AccessRevoked()
+        }
+        result.exceptionOrNull()?.let { err ->
+            if (!SupabaseErrorMapper.isMissingRpcError(err)) {
+                val mapped = SupabaseErrorMapper.map(err)
+                if (mapped is AccountException.AccessRevoked || mapped is AccountException.UnauthenticatedCloudSession) {
+                    throw mapped
+                }
+            }
+        }
+    }
+
     private fun Map<String, kotlinx.serialization.json.JsonElement>?.stringField(key: String): String {
         val element = this?.get(key) ?: return ""
         return (element as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
@@ -469,6 +524,14 @@ object SupabaseErrorMapper {
         }.lowercase()
     }
 
+    internal fun isMissingRpcError(throwable: Throwable): Boolean {
+        val raw = collectErrorText(throwable)
+        return raw.contains("pgrst202") ||
+            raw.contains("42883") ||
+            raw.contains("could not find the function") ||
+            raw.contains("does not exist")
+    }
+
     fun map(throwable: Throwable): AccountException {
         if (throwable is AccountException) return throwable
 
@@ -481,6 +544,16 @@ object SupabaseErrorMapper {
                 raw.contains("network is unreachable") ||
                 raw.contains("connection refused") ||
                 raw.contains("timeout") -> AccountException.NetworkError(cause = throwable)
+
+            raw.contains("email_not_authorized") ||
+                raw.contains("not authorized to create an account") ||
+                raw.contains("database error saving new user") ->
+                AccountException.EmailNotAuthorized()
+
+            raw.contains("user from sub claim in jwt does not exist") ||
+                raw.contains("user_not_found") ||
+                raw.contains("user_banned") ->
+                AccountException.AccessRevoked()
 
             raw.contains("user_already_exists") ||
                 raw.contains("already been registered") ||
@@ -554,12 +627,6 @@ object SupabaseErrorMapper {
                 raw.contains("chk_profiles_") ->
                 AccountException.InvalidInput(
                     "Profile details did not meet database validation rules. Check your username and date of birth.",
-                )
-
-            raw.contains("database error saving new user") ->
-                AccountException.StorageFailure(
-                    message = "Supabase failed to save your user record. Verify your SQL migrations and triggers in Supabase SQL Editor.",
-                    cause = throwable,
                 )
 
             raw.contains("jwt") ||

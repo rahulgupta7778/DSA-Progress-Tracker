@@ -244,25 +244,33 @@ internal class CloudAccountCoordinator(
         )
     }
 
-    suspend fun restoreCloudSessionIfAvailable(ignoreExplicitSignOut: Boolean = false) {
-        val gateway = supabaseAuthGateway ?: return
-        if (!gateway.isConfigured) return
+    suspend fun restoreCloudSessionIfAvailable(ignoreExplicitSignOut: Boolean = false): Result<Unit> {
+        val gateway = supabaseAuthGateway ?: return Result.success(Unit)
+        if (!gateway.isConfigured) return Result.success(Unit)
 
         if (!ignoreExplicitSignOut) {
             val explicitlySignedOut = runCatching {
                 preferencesDataStore.isExplicitlySignedOut.first()
             }.getOrDefault(false)
-            if (explicitlySignedOut) return
+            if (explicitlySignedOut) return Result.success(Unit)
         }
 
-        val restored = runCatching { gateway.restoreCurrentSession().getOrNull() }.getOrNull()
-            ?: return
+        val restoreResult = runCatching { gateway.restoreCurrentSession() }
+            .getOrElse { Result.failure(it) }
+
+        val failure = restoreResult.exceptionOrNull()
+        if (failure is AccountException.AccessRevoked) {
+            return Result.failure(failure)
+        }
+
+        val restored = restoreResult.getOrNull() ?: return Result.success(Unit)
 
         val localProfile = upsertLocalCachedCloudUser(restored)
         val currentStoredId = runCatching { preferencesDataStore.activeUserId.first() }.getOrNull()
         if (currentStoredId == null || currentStoredId != localProfile.userId) {
             preferencesDataStore.setActiveUserId(localProfile.userId)
         }
+        return Result.success(Unit)
     }
 
     suspend fun syncNameToCloudIfLinked(user: UserEntity, fullName: String): Result<Unit> {

@@ -40,6 +40,7 @@ export interface RealtimeSubscriptionHandlers {
   }) => void;
   onConnectionStateChange: (state: RealtimeConnectionState) => void;
   onSubscribed?: () => void;
+  onProfileDeleted?: () => void;
 }
 
 export interface RealtimeSubscriptionHandle {
@@ -50,6 +51,24 @@ export class CloudAuthExpiredError extends Error {
   constructor(message = 'Your cloud session expired. Please sign in again.') {
     super(message);
     this.name = 'CloudAuthExpiredError';
+  }
+}
+
+export class CloudAccessRevokedError extends CloudAuthExpiredError {
+  constructor(
+    message = 'Your access has been revoked and your account data has been permanently removed by the administrator.',
+  ) {
+    super(message);
+    this.name = 'CloudAccessRevokedError';
+  }
+}
+
+export class EmailNotAuthorizedError extends Error {
+  constructor(
+    message = 'This email is not authorized to create an account. Contact the administrator for access.',
+  ) {
+    super(message);
+    this.name = 'EmailNotAuthorizedError';
   }
 }
 
@@ -138,6 +157,18 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
     password: string;
     dateOfBirthIso: string;
   }): Promise<SignUpOutcome> {
+    // Pre-check server-side allowlist RPC so unauthorized emails receive a clear message.
+    // The BEFORE INSERT trigger on auth.users enforces this unbypassably even for direct API calls.
+    const emailAllowed = await this.client.rpc('check_registration_email_allowed', {
+      candidate_email: params.email,
+    });
+    if (!emailAllowed.error && emailAllowed.data === false) {
+      throw new EmailNotAuthorizedError();
+    }
+    if (emailAllowed.error && !isMissingRpcError(emailAllowed.error)) {
+      throw new Error(mapSupabaseErrorMessage(emailAllowed.error));
+    }
+
     // Check username availability first via existing safe RPC (002_rls_policies.sql).
     const availability = await this.client.rpc('is_username_available', {
       candidate_username: params.username,
@@ -160,6 +191,9 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
     });
 
     if (error) {
+      if (isEmailNotAuthorizedError(error)) {
+        throw new EmailNotAuthorizedError();
+      }
       throw new Error(mapSupabaseErrorMessage(error));
     }
 
@@ -205,6 +239,7 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
     if (!user) {
       throw new CloudAuthExpiredError('Unable to establish an authenticated session.');
     }
+    await this.verifyCurrentUserStillAllowed();
     return this.fetchOrCreateProfile(user.id, user.email ?? params.email, user.user_metadata);
   }
 
@@ -227,14 +262,19 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
     const { data: sessionData } = await this.client.auth.getSession();
     if (!sessionData.session) return null;
 
-    // Live verification against Supabase Auth so cross-device password revocations or email changes are caught immediately.
+    // Live verification against Supabase Auth so cross-device password revocations or admin removals are caught immediately.
     const { data: userData, error: userError } = await this.client.auth.getUser();
     if (userError || !userData.user) {
+      if (userError && isAccessRevokedError(userError)) {
+        throw new CloudAccessRevokedError();
+      }
       if (userError && isAuthError(userError)) {
         throw new CloudAuthExpiredError();
       }
       throw new Error(mapSupabaseErrorMessage(userError ?? new Error('Unable to verify session')));
     }
+
+    await this.verifyCurrentUserStillAllowed();
 
     return this.fetchOrCreateProfile(
       userData.user.id,
@@ -255,6 +295,7 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
       .eq('id', authUid);
 
     if (error) {
+      if (isAccessRevokedError(error)) throw new CloudAccessRevokedError();
       if (isAuthError(error)) throw new CloudAuthExpiredError();
       throw new Error(mapSupabaseErrorMessage(error));
     }
@@ -375,6 +416,7 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
         .in('problem_id', chunk);
 
       if (error) {
+        if (isAccessRevokedError(error)) throw new CloudAccessRevokedError();
         if (isAuthError(error)) throw new CloudAuthExpiredError();
         throw new Error(mapSupabaseErrorMessage(error));
       }
@@ -410,6 +452,7 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
         .select('user_id,problem_id,status,notes,revisit,created_at,updated_at');
 
       if (error) {
+        if (isAccessRevokedError(error)) throw new CloudAccessRevokedError();
         if (isAuthError(error)) throw new CloudAuthExpiredError();
         throw new Error(mapSupabaseErrorMessage(error));
       }
@@ -447,6 +490,9 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
         .filter((row) => row.supabaseUserId === authUid);
     }
 
+    if (isAccessRevokedError(rpcAttempt.error)) {
+      throw new CloudAccessRevokedError();
+    }
     if (isAuthError(rpcAttempt.error)) {
       throw new CloudAuthExpiredError();
     }
@@ -476,6 +522,7 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
         .eq('user_id', authUid)
         .in('problem_id', chunk);
       if (delError) {
+        if (isAccessRevokedError(delError)) throw new CloudAccessRevokedError();
         if (isAuthError(delError)) throw new CloudAuthExpiredError();
         throw new Error(mapSupabaseErrorMessage(delError));
       }
@@ -507,6 +554,7 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
 
     const { data, error } = await query;
     if (error) {
+      if (isAccessRevokedError(error)) throw new CloudAccessRevokedError();
       if (isAuthError(error)) throw new CloudAuthExpiredError();
       throw new Error(mapSupabaseErrorMessage(error));
     }
@@ -528,6 +576,7 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
         .range(offset, offset + PAGE_SIZE - 1);
 
       if (error) {
+        if (isAccessRevokedError(error)) throw new CloudAccessRevokedError();
         if (isAuthError(error)) throw new CloudAuthExpiredError();
         throw new Error(mapSupabaseErrorMessage(error));
       }
@@ -612,6 +661,18 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
             progressReplacedAtIso: row.progress_replaced_at ?? null,
           });
         },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'profiles',
+          filter: `id=eq.${expectedUserId}`,
+        },
+        () => {
+          handlers.onProfileDeleted?.();
+        },
       );
 
     channel.subscribe((status) => {
@@ -659,6 +720,7 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
       .maybeSingle();
 
     if (error) {
+      if (isAccessRevokedError(error)) throw new CloudAccessRevokedError();
       if (isAuthError(error)) throw new CloudAuthExpiredError();
       // Graceful fallback if 007_replacement_generation.sql has not been applied on remote DB yet.
       if (isMissingColumnError(error)) {
@@ -748,6 +810,9 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
     if (!insertRes.error) return;
 
     const raw = `${insertRes.error.code ?? ''} ${insertRes.error.message ?? ''}`.toLowerCase();
+    if (isAccessRevokedError(insertRes.error)) {
+      throw new CloudAccessRevokedError();
+    }
     const isPkConflict =
       (raw.includes('profiles_pkey') || raw.includes('23505') || raw.includes('duplicate key')) &&
       !raw.includes('username');
@@ -762,12 +827,32 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
         })
         .eq('id', profile.id);
       if (updateRes.error) {
+        if (isAccessRevokedError(updateRes.error)) {
+          throw new CloudAccessRevokedError();
+        }
         throw new Error(mapSupabaseErrorMessage(updateRes.error));
       }
       return;
     }
 
     throw new Error(mapSupabaseErrorMessage(insertRes.error));
+  }
+
+  private async verifyCurrentUserStillAllowed(): Promise<void> {
+    const res = await this.client.rpc('is_current_user_allowed');
+    if (res.error) {
+      if (isMissingRpcError(res.error)) return;
+      if (isAccessRevokedError(res.error)) {
+        throw new CloudAccessRevokedError();
+      }
+      if (isAuthError(res.error)) {
+        throw new CloudAuthExpiredError();
+      }
+      return;
+    }
+    if (res.data === false) {
+      throw new CloudAccessRevokedError();
+    }
   }
 }
 
@@ -796,12 +881,44 @@ function isMissingColumnError(error: { code?: string; message?: string }): boole
   );
 }
 
+function isMissingRpcError(error: { code?: string; message?: string }): boolean {
+  const raw = `${error.code ?? ''} ${error.message ?? ''}`.toLowerCase();
+  return (
+    raw.includes('pgrst202') ||
+    raw.includes('42883') ||
+    raw.includes('could not find the function') ||
+    raw.includes('does not exist')
+  );
+}
+
+function isEmailNotAuthorizedError(error: { code?: string; message?: string; details?: string }): boolean {
+  const raw = `${error.code ?? ''} ${error.message ?? ''} ${error.details ?? ''}`.toLowerCase();
+  return (
+    raw.includes('email_not_authorized') ||
+    raw.includes('not authorized to create an account') ||
+    raw.includes('database error saving new user')
+  );
+}
+
+export function isAccessRevokedError(error: { status?: number; code?: string; message?: string }): boolean {
+  const raw = `${error.code ?? ''} ${error.message ?? ''}`.toLowerCase();
+  return (
+    raw.includes('user from sub claim in jwt does not exist') ||
+    raw.includes('user_not_found') ||
+    raw.includes('user_banned') ||
+    raw.includes('42501') ||
+    raw.includes('row-level security')
+  );
+}
+
 function isAuthError(error: { status?: number; code?: string; message?: string }): boolean {
-  if (error.status === 401) return true;
+  if (error.status === 401 || error.status === 403) return true;
   const raw = `${error.code ?? ''} ${error.message ?? ''}`.toLowerCase();
   return (
     raw.includes('jwt') ||
     raw.includes('session_not_found') ||
+    raw.includes('user from sub claim') ||
+    raw.includes('user_not_found') ||
     raw.includes('not authenticated') ||
     raw.includes('invalid refresh token') ||
     raw.includes('28000')
@@ -810,11 +927,22 @@ function isAuthError(error: { status?: number; code?: string; message?: string }
 
 export function mapSupabaseErrorMessage(error: unknown): string {
   if (error instanceof CloudAuthExpiredError) return error.message;
+  if (error instanceof EmailNotAuthorizedError) return error.message;
   const errObj = error as { code?: string; message?: string; details?: string } | null;
   const raw = `${errObj?.code ?? ''} ${errObj?.message ?? ''} ${errObj?.details ?? ''}`.toLowerCase();
 
   if (raw.includes('failed to fetch') || raw.includes('networkerror') || raw.includes('network request failed')) {
     return 'Network unavailable. Changes are saved locally and will sync automatically when online.';
+  }
+  if (
+    raw.includes('email_not_authorized') ||
+    raw.includes('not authorized to create an account') ||
+    raw.includes('database error saving new user')
+  ) {
+    return 'This email is not authorized to create an account. Contact the administrator for access.';
+  }
+  if (raw.includes('user from sub claim in jwt does not exist') || raw.includes('user_not_found')) {
+    return 'Your access has been revoked and your account data has been permanently removed by the administrator.';
   }
   if (raw.includes('user_already_exists') || raw.includes('already registered')) {
     return 'An account with this email already exists. Please sign in instead.';
@@ -835,7 +963,7 @@ export function mapSupabaseErrorMessage(error: unknown): string {
     return 'Password must be at least 8 characters long.';
   }
   if (raw.includes('42501') || raw.includes('row-level security')) {
-    return 'Database access was rejected by Row Level Security. Please sign in again.';
+    return 'Your access has been revoked or database permissions were denied. Contact the administrator.';
   }
   return errObj?.message || 'Unable to complete the cloud request right now.';
 }

@@ -50,5 +50,6 @@ sealed interface SyncRunResult {
     data object SkippedNotConfigured : SyncRunResult
     data class AuthRequired(val reason: String) : SyncRunResult
     data class AuthMismatch(val reason: String) : SyncRunResult
+    data class AccessRevoked(val reason: String) : SyncRunResult
     data class TransientFailure(val message: String) : SyncRunResult
 }

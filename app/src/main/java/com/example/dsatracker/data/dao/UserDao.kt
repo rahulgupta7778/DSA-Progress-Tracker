@@ -82,4 +82,7 @@ interface UserDao {
 
     @Query("SELECT COUNT(*) FROM users WHERE supabase_user_id IS NULL OR supabase_user_id = ''")
     suspend fun getUnlinkedLocalUserCount(): Int
+
+    @Query("DELETE FROM users WHERE user_id = :userId")
+    suspend fun deleteUserById(userId: Long): Int
 }

@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -60,6 +61,17 @@ fun DsaTrackerNavHost(
     val currentRoute = navBackStackEntry?.destination?.route
     val showMainChrome = currentRoute in MainNavDestination.mainRoutes ||
         ScreenRoutes.isRoadmapRoute(currentRoute)
+    val accessRevokedNotice by appContainer.userRepository.accessRevokedNotice
+        .collectAsStateWithLifecycle(initialValue = null)
+
+    LaunchedEffect(accessRevokedNotice, showMainChrome) {
+        if (showMainChrome && !accessRevokedNotice.isNullOrBlank()) {
+            navController.navigate(ScreenRoutes.ROUTE_ACCOUNT_CREATION) {
+                popUpTo(navController.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
 
     LaunchedEffect(startupDestination, currentRoute) {
         if (currentRoute == ScreenRoutes.ROUTE_SPLASH) {

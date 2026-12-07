@@ -43,6 +43,10 @@ class AppPreferencesDataStore(
         prefs[KEY_SEEDED_ROADMAP_VERSION] ?: 0
     }
 
+    val accessRevokedNotice: Flow<String?> = dataStore.data.map { prefs ->
+        prefs[KEY_ACCESS_REVOKED_NOTICE]
+    }
+
     suspend fun setThemePreference(preference: ThemePreference) {
         dataStore.edit { prefs ->
             prefs[KEY_THEME_PREFERENCE] = preference.storageKey
@@ -53,6 +57,7 @@ class AppPreferencesDataStore(
         dataStore.edit { prefs ->
             prefs[KEY_ACTIVE_USER_ID] = userId
             prefs[KEY_EXPLICITLY_SIGNED_OUT] = false
+            prefs.remove(KEY_ACCESS_REVOKED_NOTICE)
         }
     }
 
@@ -60,6 +65,16 @@ class AppPreferencesDataStore(
         dataStore.edit { prefs ->
             prefs.remove(KEY_ACTIVE_USER_ID)
             prefs[KEY_EXPLICITLY_SIGNED_OUT] = true
+        }
+    }
+
+    suspend fun setAccessRevokedNotice(message: String?) {
+        dataStore.edit { prefs ->
+            if (message.isNullOrBlank()) {
+                prefs.remove(KEY_ACCESS_REVOKED_NOTICE)
+            } else {
+                prefs[KEY_ACCESS_REVOKED_NOTICE] = message
+            }
         }
     }
 
@@ -194,6 +209,7 @@ class AppPreferencesDataStore(
         val KEY_PENDING_PROFILE_FULL_NAME = stringPreferencesKey("pending_profile_full_name")
         val KEY_PENDING_PROFILE_USERNAME = stringPreferencesKey("pending_profile_username")
         val KEY_PENDING_PROFILE_UPDATED_AT = longPreferencesKey("pending_profile_updated_at")
+        val KEY_ACCESS_REVOKED_NOTICE = stringPreferencesKey("access_revoked_notice")
 
         fun reconciledReplaceVersionKey(userId: Long) =
             longPreferencesKey("reconciled_replace_version_$userId")
