@@ -206,9 +206,15 @@ fun DsaTrackerNavHost(
                                 syncRepository = appContainer.syncRepository,
                                 preferencesRepository = appContainer.preferencesRepository,
                                 appUpdateChecker = appContainer.appUpdateChecker,
+                                roadmapRepository = appContainer.roadmapRepository,
                             ),
                         )
-                        DashboardScreen(viewModel = viewModel)
+                        DashboardScreen(
+                            viewModel = viewModel,
+                            onOpenProblemDetail = { problemId ->
+                                navController.navigate(ScreenRoutes.roadmapProblemRoute(problemId))
+                            },
+                        )
                     }
 
                     composable(ScreenRoutes.ROUTE_ROADMAP) {

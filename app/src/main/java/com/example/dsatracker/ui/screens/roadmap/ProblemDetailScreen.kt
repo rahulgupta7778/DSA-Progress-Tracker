@@ -1,5 +1,7 @@
 package com.example.dsatracker.ui.screens.roadmap
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,7 +47,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -410,12 +414,21 @@ private fun ProblemStatusSectionCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        val haptics = LocalHapticFeedback.current
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ProblemStatus.entries.forEach { option ->
                 TrackingOptionRow(
                     label = option.displayLabel,
                     selected = option == selectedStatus,
-                    onClick = { onSelectStatus(option) },
+                    onClick = {
+                        val feedback = if (option == ProblemStatus.DONE) {
+                            HapticFeedbackType.LongPress
+                        } else {
+                            HapticFeedbackType.TextHandleMove
+                        }
+                        haptics.performHapticFeedback(feedback)
+                        onSelectStatus(option)
+                    },
                     testTag = "status_option_${option.name.lowercase()}",
                 )
             }
@@ -447,12 +460,16 @@ private fun RevisitStatusSectionCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        val haptics = LocalHapticFeedback.current
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             RevisitStatus.entries.forEach { option ->
                 TrackingOptionRow(
                     label = option.displayLabel,
                     selected = option == selectedRevisit,
-                    onClick = { onSelectRevisit(option) },
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectRevisit(option)
+                    },
                     testTag = "revisit_option_${option.name.lowercase()}",
                 )
             }
@@ -543,8 +560,12 @@ private fun PersonalNotesSectionCard(
                 )
             }
 
+            val haptics = LocalHapticFeedback.current
             Button(
-                onClick = onSaveNotes,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSaveNotes()
+                },
                 enabled = hasUnsavedNotes && !isSavingNotes,
                 modifier = Modifier
                     .weight(1f)
@@ -569,16 +590,24 @@ internal fun TrackingOptionRow(
     testTag: String,
     modifier: Modifier = Modifier,
 ) {
-    val bgColor = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    val borderColor = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
-    }
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "tracking_option_bg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "tracking_option_border",
+    )
     val textColor = if (selected) {
         MaterialTheme.colorScheme.onPrimaryContainer
     } else {

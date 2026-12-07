@@ -16,11 +16,30 @@ import androidx.core.view.WindowCompat
 import com.example.dsatracker.domain.model.ThemePreference
 
 @Immutable
+data class BadgeColorPair(
+    val container: Color,
+    val content: Color,
+    val dot: Color = content,
+)
+
+@Immutable
 data class DsaStatusColors(
     val doneContainer: Color,
     val onDoneContainer: Color,
     val triedContainer: Color,
     val onTriedContainer: Color,
+    val accentCyan: Color,
+    val leetCode: BadgeColorPair,
+    val geeksForGeeks: BadgeColorPair,
+    val cses: BadgeColorPair,
+    val hackerRank: BadgeColorPair,
+    val naukri: BadgeColorPair,
+    val codeforces: BadgeColorPair,
+    val difficulty1: BadgeColorPair,
+    val difficulty2: BadgeColorPair,
+    val difficulty3: BadgeColorPair,
+    val difficulty4: BadgeColorPair,
+    val difficulty5: BadgeColorPair,
 )
 
 private val LightDsaStatusColors = DsaStatusColors(
@@ -28,6 +47,18 @@ private val LightDsaStatusColors = DsaStatusColors(
     onDoneContainer = LightOnStatusDoneContainer,
     triedContainer = LightStatusTriedContainer,
     onTriedContainer = LightOnStatusTriedContainer,
+    accentCyan = LightAccentCyan,
+    leetCode = BadgeColorPair(LightPlatLeetCodeBg, LightPlatLeetCodeFg),
+    geeksForGeeks = BadgeColorPair(LightPlatGfgBg, LightPlatGfgFg),
+    cses = BadgeColorPair(LightPlatCsesBg, LightPlatCsesFg),
+    hackerRank = BadgeColorPair(LightPlatHackerRankBg, LightPlatHackerRankFg),
+    naukri = BadgeColorPair(LightPlatNaukriBg, LightPlatNaukriFg),
+    codeforces = BadgeColorPair(LightPlatCodeforcesBg, LightPlatCodeforcesFg),
+    difficulty1 = BadgeColorPair(LightDiff1Bg, LightDiff1Fg, LightDiff1Dot),
+    difficulty2 = BadgeColorPair(LightDiff2Bg, LightDiff2Fg, LightDiff2Dot),
+    difficulty3 = BadgeColorPair(LightDiff3Bg, LightDiff3Fg, LightDiff3Dot),
+    difficulty4 = BadgeColorPair(LightDiff4Bg, LightDiff4Fg, LightDiff4Dot),
+    difficulty5 = BadgeColorPair(LightDiff5Bg, LightDiff5Fg, LightDiff5Dot),
 )
 
 private val DarkDsaStatusColors = DsaStatusColors(
@@ -35,6 +66,18 @@ private val DarkDsaStatusColors = DsaStatusColors(
     onDoneContainer = DarkOnStatusDoneContainer,
     triedContainer = DarkStatusTriedContainer,
     onTriedContainer = DarkOnStatusTriedContainer,
+    accentCyan = DarkAccentCyan,
+    leetCode = BadgeColorPair(DarkPlatLeetCodeBg, DarkPlatLeetCodeFg),
+    geeksForGeeks = BadgeColorPair(DarkPlatGfgBg, DarkPlatGfgFg),
+    cses = BadgeColorPair(DarkPlatCsesBg, DarkPlatCsesFg),
+    hackerRank = BadgeColorPair(DarkPlatHackerRankBg, DarkPlatHackerRankFg),
+    naukri = BadgeColorPair(DarkPlatNaukriBg, DarkPlatNaukriFg),
+    codeforces = BadgeColorPair(DarkPlatCodeforcesBg, DarkPlatCodeforcesFg),
+    difficulty1 = BadgeColorPair(DarkDiff1Bg, DarkDiff1Fg, DarkDiff1Dot),
+    difficulty2 = BadgeColorPair(DarkDiff2Bg, DarkDiff2Fg, DarkDiff2Dot),
+    difficulty3 = BadgeColorPair(DarkDiff3Bg, DarkDiff3Fg, DarkDiff3Dot),
+    difficulty4 = BadgeColorPair(DarkDiff4Bg, DarkDiff4Fg, DarkDiff4Dot),
+    difficulty5 = BadgeColorPair(DarkDiff5Bg, DarkDiff5Fg, DarkDiff5Dot),
 )
 
 val LocalDsaStatusColors = staticCompositionLocalOf { LightDsaStatusColors }

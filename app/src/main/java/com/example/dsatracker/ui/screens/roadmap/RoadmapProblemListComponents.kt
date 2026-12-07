@@ -1,5 +1,8 @@
 package com.example.dsatracker.ui.screens.roadmap
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,9 +33,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -216,6 +225,23 @@ fun LeetCodeProblemListRow(
         RoundedCornerShape(0.dp)
     }
 
+    val statusScale = remember(problem.problemId) { Animatable(1f) }
+    var previousStatus by remember(problem.problemId) { mutableStateOf(status) }
+
+    LaunchedEffect(status) {
+        if (status == ProblemStatus.DONE && previousStatus != ProblemStatus.DONE) {
+            statusScale.snapTo(1.28f)
+            statusScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            )
+        }
+        previousStatus = status
+    }
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -244,7 +270,9 @@ fun LeetCodeProblemListRow(
                         imageVector = statusIcon,
                         contentDescription = statusCd,
                         tint = statusTint,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier
+                            .size(20.dp)
+                            .scale(statusScale.value),
                     )
                 }
 
@@ -316,17 +344,9 @@ fun LeetCodeProblemListRow(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     PlatformBadge(platform = problem.platform)
-                    Text(
-                        text = if (problem.difficulty.isNotBlank()) {
-                            stringResource(R.string.roadmap_difficulty_value, problem.difficulty)
-                        } else {
-                            stringResource(R.string.roadmap_difficulty_unavailable)
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = MonoFontFamily,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                    DifficultyBadge(
+                        difficulty = problem.difficulty,
+                        compact = true,
                     )
                 }
             }

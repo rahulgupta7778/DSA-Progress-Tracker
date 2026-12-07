@@ -11,7 +11,13 @@ import {
 } from '../domain/models';
 import type { ProblemId } from '../domain/bigintJson';
 import { sanitizeExternalUrl } from '../domain/validators';
+import {
+  detectCompletionMilestone,
+  type CompletionMilestone,
+} from '../domain/focusProblem';
 import { ProblemDetailDrawer } from '../components/ProblemDetailDrawer';
+import { DifficultyBadge, PlatformBadge } from '../components/PlatformDifficultyBadges';
+import { CelebrationToast } from '../components/CelebrationToast';
 
 type QueueTab = 'all' | 'Revisit' | 'Can Revisit';
 
@@ -27,6 +33,7 @@ export function RevisitPage() {
   const [tab, setTab] = useState<QueueTab>('all');
   const [search, setSearch] = useState('');
   const [selectedProblemId, setSelectedProblemId] = useState<ProblemId | null>(null);
+  const [milestone, setMilestone] = useState<CompletionMilestone | null>(null);
 
   const revisitProblems = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -163,8 +170,8 @@ export function RevisitPage() {
                     </span>
                     <span>&bull;</span>
                     <span>{problem.topic}</span>
-                    <span>&bull;</span>
-                    <span>{problem.platform}</span>
+                    <PlatformBadge platform={problem.platform} />
+                    <DifficultyBadge difficulty={problem.difficulty} compact />
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -200,15 +207,31 @@ export function RevisitPage() {
                   <select
                     aria-label={`Status for ${problem.problemName}`}
                     value={status}
-                    onChange={(e) =>
-                      void updateProblemStatus(problem.problemId, e.target.value as ProblemStatus)
-                    }
-                    className="rounded-lg border px-2.5 py-1.5 text-xs focus:outline-none cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--bg-surface-subtle)',
-                      borderColor: 'var(--border-strong)',
-                      color: 'var(--text-primary)',
+                    onChange={(e) => {
+                      const nextStatus = e.target.value as ProblemStatus;
+                      const detected = detectCompletionMilestone(
+                        problem,
+                        masterProblems,
+                        progressMap,
+                        nextStatus,
+                      );
+                      if (detected) setMilestone(detected);
+                      void updateProblemStatus(problem.problemId, nextStatus);
                     }}
+                    className="rounded-lg border px-2.5 py-1.5 text-xs font-medium focus:outline-none cursor-pointer"
+                    style={
+                      status === 'Done'
+                        ? {
+                            backgroundColor: 'var(--status-done-bg)',
+                            borderColor: 'transparent',
+                            color: 'var(--status-done-fg)',
+                          }
+                        : {
+                            backgroundColor: 'var(--bg-surface-subtle)',
+                            borderColor: 'var(--border-strong)',
+                            color: 'var(--text-primary)',
+                          }
+                    }
                   >
                     {PROBLEM_STATUSES.map((s) => (
                       <option key={s} value={s}>
@@ -261,7 +284,16 @@ export function RevisitPage() {
         progress={selectedProblem ? progressMap.get(selectedProblem.problemId) : undefined}
         onClose={() => setSelectedProblemId(null)}
         onChangeStatus={async (s) => {
-          if (selectedProblem) await updateProblemStatus(selectedProblem.problemId, s);
+          if (selectedProblem) {
+            const detected = detectCompletionMilestone(
+              selectedProblem,
+              masterProblems,
+              progressMap,
+              s,
+            );
+            if (detected) setMilestone(detected);
+            await updateProblemStatus(selectedProblem.problemId, s);
+          }
         }}
         onChangeRevisit={async (r) => {
           if (selectedProblem) await updateProblemRevisit(selectedProblem.problemId, r);
@@ -270,6 +302,8 @@ export function RevisitPage() {
           if (selectedProblem) await updateProblemNotes(selectedProblem.problemId, notes);
         }}
       />
+
+      <CelebrationToast milestone={milestone} onDismiss={() => setMilestone(null)} />
     </div>
   );
 }

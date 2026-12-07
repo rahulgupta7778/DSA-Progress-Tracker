@@ -10,8 +10,8 @@ import {
   type RevisitStatus,
   type UserProgressRecord,
 } from '../domain/models';
-import { formatDifficultyLabel } from '../domain/analytics';
 import { sanitizeExternalUrl } from '../domain/validators';
+import { DifficultyBadge, PlatformBadge } from './PlatformDifficultyBadges';
 
 interface ProblemDetailDrawerProps {
   problem: MasterProblem | null;
@@ -97,15 +97,16 @@ export function ProblemDetailDrawer({
               </span>
               <span>&bull;</span>
               <span>{problem.phase}</span>
-              <span>&bull;</span>
-              <span>{problem.platform}</span>
             </div>
             <h2 className="mt-1 text-lg font-semibold leading-snug">{problem.problemName}</h2>
             <p className="mt-0.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
               {problem.topic}
-              {problem.subtopic ? ` / ${problem.subtopic}` : ''} &bull;{' '}
-              {formatDifficultyLabel(problem.difficulty)}
+              {problem.subtopic ? ` / ${problem.subtopic}` : ''}
             </p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <PlatformBadge platform={problem.platform} />
+              <DifficultyBadge difficulty={problem.difficulty} />
+            </div>
           </div>
 
           <button

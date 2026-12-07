@@ -1,11 +1,13 @@
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlignJustify,
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   FileText,
   Filter,
+  List,
   RotateCcw,
   Search,
   X,
@@ -27,9 +29,28 @@ import {
   filterAndSortProblems,
   type ProblemSortOption,
 } from '../domain/problemFilters';
+import {
+  detectCompletionMilestone,
+  type CompletionMilestone,
+} from '../domain/focusProblem';
 import { ProblemDetailDrawer } from '../components/ProblemDetailDrawer';
+import { DifficultyBadge, PlatformBadge } from '../components/PlatformDifficultyBadges';
+import { CelebrationToast } from '../components/CelebrationToast';
 
 type PageSizeOption = 50 | 100 | 0; // 0 = All
+type RowDensity = 'comfortable' | 'compact';
+
+const DENSITY_STORAGE_KEY = 'dsa_tracker_table_density';
+
+function loadInitialDensity(): RowDensity {
+  try {
+    return window.localStorage.getItem(DENSITY_STORAGE_KEY) === 'compact'
+      ? 'compact'
+      : 'comfortable';
+  } catch {
+    return 'comfortable';
+  }
+}
 
 const SORT_LABELS: Record<ProblemSortOption, string> = {
   ORIGINAL: 'Original Order',
@@ -62,6 +83,46 @@ export function ProblemsPage() {
   const [pageSize, setPageSize] = useState<PageSizeOption>(50);
   const [page, setPage] = useState(1);
   const [selectedProblemId, setSelectedProblemId] = useState<ProblemId | null>(null);
+  const [density, setDensity] = useState<RowDensity>(loadInitialDensity);
+  const [milestone, setMilestone] = useState<CompletionMilestone | null>(null);
+  const [recentlyDoneId, setRecentlyDoneId] = useState<ProblemId | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(DENSITY_STORAGE_KEY, density);
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [density]);
+
+  // Press `/` anywhere outside form inputs to jump straight to problem search
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (!recentlyDoneId) return;
+    const timer = window.setTimeout(() => setRecentlyDoneId(null), 900);
+    return () => window.clearTimeout(timer);
+  }, [recentlyDoneId]);
 
   const filterOptions = useMemo(() => {
     const phases = new Set<string>();
@@ -257,9 +318,22 @@ export function ProblemsPage() {
 
   const handleChangeStatus = useCallback(
     (id: ProblemId, nextStatus: ProblemStatus) => {
+      const targetProblem = masterProblems.find((p) => p.problemId === id);
+      if (targetProblem) {
+        const detected = detectCompletionMilestone(
+          targetProblem,
+          masterProblems,
+          progressMap,
+          nextStatus,
+        );
+        if (detected) {
+          setMilestone(detected);
+          setRecentlyDoneId(id);
+        }
+      }
       void updateProblemStatus(id, nextStatus);
     },
-    [updateProblemStatus],
+    [masterProblems, progressMap, updateProblemStatus],
   );
 
   const handleChangeRevisit = useCallback(
@@ -317,18 +391,32 @@ export function ProblemsPage() {
               style={{ color: 'var(--text-secondary)' }}
             />
             <input
+              ref={searchInputRef}
               type="search"
               aria-label="Search problems"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search problem name, #serial, topic, subtopic, or personal notes..."
-              className="w-full rounded-lg border py-2 pl-9 pr-3 text-sm focus:outline-none"
+              className="w-full rounded-lg border py-2 pl-9 pr-10 text-sm focus:outline-none"
               style={{
                 backgroundColor: 'var(--bg-surface-subtle)',
                 borderColor: 'var(--border-strong)',
                 color: 'var(--text-primary)',
               }}
             />
+            {!search && (
+              <kbd
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center rounded border px-1.5 py-0.5 font-mono-code text-[10px] font-medium"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                /
+              </kbd>
+            )}
           </div>
 
           <div className="inline-flex items-center gap-1.5">
@@ -370,6 +458,47 @@ export function ProblemsPage() {
             />
             Has Notes
           </label>
+
+          <div
+            className="inline-flex items-center rounded-lg border p-0.5"
+            role="group"
+            aria-label="Table row density"
+            style={{
+              backgroundColor: 'var(--bg-surface-subtle)',
+              borderColor: 'var(--border-strong)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setDensity('comfortable')}
+              aria-pressed={density === 'comfortable'}
+              title="Comfortable row spacing"
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium cursor-pointer transition-colors"
+              style={
+                density === 'comfortable'
+                  ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }
+                  : { color: 'var(--text-secondary)' }
+              }
+            >
+              <List className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Comfy</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDensity('compact')}
+              aria-pressed={density === 'compact'}
+              title="Compact row spacing"
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium cursor-pointer transition-colors"
+              style={
+                density === 'compact'
+                  ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }
+                  : { color: 'var(--text-secondary)' }
+              }
+            >
+              <AlignJustify className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Compact</span>
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7">
@@ -487,7 +616,7 @@ export function ProblemsPage() {
                   <th className="px-4 py-3 w-16">#</th>
                   <th className="px-4 py-3 min-w-[240px]">Problem</th>
                   <th className="px-4 py-3 hidden md:table-cell">Topic / Phase</th>
-                  <th className="px-4 py-3 hidden xl:table-cell">Diff</th>
+                  <th className="px-4 py-3 hidden xl:table-cell">Platform &amp; Diff</th>
                   <th className="px-4 py-3 w-52">Status</th>
                   <th className="px-4 py-3 w-44">Revisit</th>
                   <th className="px-4 py-3 w-24 text-right">Notes</th>
@@ -506,6 +635,8 @@ export function ProblemsPage() {
                       status={status}
                       revisit={revisit}
                       hasNotes={hasNotes}
+                      compact={density === 'compact'}
+                      justCompleted={recentlyDoneId === problem.problemId}
                       onOpen={handleOpenProblem}
                       onChangeStatus={handleChangeStatus}
                       onChangeRevisit={handleChangeRevisit}
@@ -598,7 +729,19 @@ export function ProblemsPage() {
         progress={selectedProblem ? progressMap.get(selectedProblem.problemId) : undefined}
         onClose={() => setSelectedProblemId(null)}
         onChangeStatus={async (s) => {
-          if (selectedProblem) await updateProblemStatus(selectedProblem.problemId, s);
+          if (selectedProblem) {
+            const detected = detectCompletionMilestone(
+              selectedProblem,
+              masterProblems,
+              progressMap,
+              s,
+            );
+            if (detected) {
+              setMilestone(detected);
+              setRecentlyDoneId(selectedProblem.problemId);
+            }
+            await updateProblemStatus(selectedProblem.problemId, s);
+          }
         }}
         onChangeRevisit={async (r) => {
           if (selectedProblem) await updateProblemRevisit(selectedProblem.problemId, r);
@@ -607,6 +750,8 @@ export function ProblemsPage() {
           if (selectedProblem) await updateProblemNotes(selectedProblem.problemId, notes);
         }}
       />
+
+      <CelebrationToast milestone={milestone} onDismiss={() => setMilestone(null)} />
     </div>
   );
 }
@@ -616,6 +761,8 @@ interface ProblemTableRowProps {
   status: ProblemStatus;
   revisit: RevisitStatus;
   hasNotes: boolean;
+  compact: boolean;
+  justCompleted: boolean;
   onOpen: (id: ProblemId) => void;
   onChangeStatus: (id: ProblemId, status: ProblemStatus) => void;
   onChangeRevisit: (id: ProblemId, revisit: RevisitStatus) => void;
@@ -626,31 +773,38 @@ const ProblemTableRow = React.memo(function ProblemTableRow({
   status,
   revisit,
   hasNotes,
+  compact,
+  justCompleted,
   onOpen,
   onChangeStatus,
   onChangeRevisit,
 }: ProblemTableRowProps) {
   const safeUrl = sanitizeExternalUrl(problem.problemUrl);
+  const cellPad = compact ? 'px-4 py-1.5' : 'px-4 py-3';
 
   return (
     <tr
-      className="border-b last:border-b-0 transition-colors"
+      className={`border-b last:border-b-0 transition-colors hover:bg-[var(--bg-surface-subtle)] ${
+        justCompleted ? 'animate-row-done-flash' : ''
+      }`}
       style={{ borderColor: 'var(--border-subtle)' }}
     >
       <td
-        className="px-4 py-3 font-mono-code text-xs align-middle"
+        className={`${cellPad} font-mono-code text-xs align-middle`}
         style={{ color: 'var(--text-secondary)' }}
       >
         {problem.serialNo}
         {problem.subSerialNo}
       </td>
 
-      <td className="px-4 py-3 align-middle">
+      <td className={`${cellPad} align-middle`}>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => onOpen(problem.problemId)}
-            className="text-left font-medium hover:underline cursor-pointer"
+            className={`text-left font-medium hover:underline cursor-pointer ${
+              compact ? 'text-xs' : 'text-sm'
+            }`}
           >
             {problem.problemName}
           </button>
@@ -668,12 +822,16 @@ const ProblemTableRow = React.memo(function ProblemTableRow({
             </a>
           )}
         </div>
-        <div className="mt-0.5 text-[11px] md:hidden" style={{ color: 'var(--text-secondary)' }}>
-          {problem.topic} &bull; {problem.platform} &bull; L{problem.difficulty}
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 xl:hidden">
+          <span className="text-[11px] md:hidden" style={{ color: 'var(--text-secondary)' }}>
+            {problem.topic}
+          </span>
+          <PlatformBadge platform={problem.platform} />
+          <DifficultyBadge difficulty={problem.difficulty} compact />
         </div>
       </td>
 
-      <td className="px-4 py-3 hidden md:table-cell align-middle">
+      <td className={`${cellPad} hidden md:table-cell align-middle`}>
         <div className="text-xs font-medium">{problem.topic}</div>
         <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
           {problem.phase}
@@ -681,24 +839,21 @@ const ProblemTableRow = React.memo(function ProblemTableRow({
         </div>
       </td>
 
-      <td className="px-4 py-3 hidden xl:table-cell align-middle">
-        <span
-          className="inline-block rounded-md px-2 py-0.5 text-[11px] font-medium"
-          style={{
-            backgroundColor: 'var(--bg-surface-subtle)',
-            color: 'var(--text-secondary)',
-          }}
-        >
-          {problem.platform} &bull; L{problem.difficulty}
-        </span>
+      <td className={`${cellPad} hidden xl:table-cell align-middle`}>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <PlatformBadge platform={problem.platform} />
+          <DifficultyBadge difficulty={problem.difficulty} compact />
+        </div>
       </td>
 
-      <td className="px-4 py-3 align-middle">
+      <td className={`${cellPad} align-middle`}>
         <select
           aria-label={`Status for ${problem.problemName}`}
           value={status}
           onChange={(e) => onChangeStatus(problem.problemId, e.target.value as ProblemStatus)}
-          className="w-full rounded-lg border px-2.5 py-1.5 text-xs font-medium focus:outline-none cursor-pointer"
+          className={`w-full rounded-lg border px-2.5 text-xs font-medium focus:outline-none cursor-pointer transition-colors ${
+            compact ? 'py-1' : 'py-1.5'
+          }`}
           style={statusSelectStyle(status)}
         >
           {PROBLEM_STATUSES.map((s) => (
@@ -709,12 +864,14 @@ const ProblemTableRow = React.memo(function ProblemTableRow({
         </select>
       </td>
 
-      <td className="px-4 py-3 align-middle">
+      <td className={`${cellPad} align-middle`}>
         <select
           aria-label={`Revisit flag for ${problem.problemName}`}
           value={revisit}
           onChange={(e) => onChangeRevisit(problem.problemId, e.target.value as RevisitStatus)}
-          className="w-full rounded-lg border px-2.5 py-1.5 text-xs focus:outline-none cursor-pointer"
+          className={`w-full rounded-lg border px-2.5 text-xs focus:outline-none cursor-pointer transition-colors ${
+            compact ? 'py-1' : 'py-1.5'
+          }`}
           style={{
             backgroundColor:
               revisit === 'Revisit' || revisit === 'Can Revisit'
@@ -735,11 +892,13 @@ const ProblemTableRow = React.memo(function ProblemTableRow({
         </select>
       </td>
 
-      <td className="px-4 py-3 text-right align-middle">
+      <td className={`${cellPad} text-right align-middle`}>
         <button
           type="button"
           onClick={() => onOpen(problem.problemId)}
-          className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer"
+          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 text-xs font-medium cursor-pointer ${
+            compact ? 'py-1' : 'py-1.5'
+          }`}
           style={
             hasNotes
               ? {

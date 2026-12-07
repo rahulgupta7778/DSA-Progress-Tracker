@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,11 +42,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -186,29 +190,47 @@ fun RoadmapSearchBar(
 }
 
 /**
- * Consistent restrained badge reflecting actual platform values present in the Room dataset.
+ * Color-coded platform badge reflecting actual platform values present in the authentic dataset.
  */
 @Composable
 fun PlatformBadge(
     platform: String,
     modifier: Modifier = Modifier,
 ) {
-    val (bgColor, textColor, borderColor) = when (platform) {
-        PlatformIdentifier.PLATFORM_LEETCODE -> Triple(
-            MaterialTheme.colorScheme.primaryContainer,
-            MaterialTheme.colorScheme.onPrimaryContainer,
+    val statusColors = LocalDsaStatusColors.current
+    val normalized = platform.trim().lowercase()
+    val (bgColor, textColor, borderColor) = when {
+        normalized.contains("leetcode") -> Triple(
+            statusColors.leetCode.container,
+            statusColors.leetCode.content,
             null,
         )
-        PlatformIdentifier.PLATFORM_GEEKSFORGEEKS -> Triple(
-            MaterialTheme.colorScheme.secondaryContainer,
-            MaterialTheme.colorScheme.onSecondaryContainer,
+        normalized.contains("geeksforgeeks") || normalized == "gfg" -> Triple(
+            statusColors.geeksForGeeks.container,
+            statusColors.geeksForGeeks.content,
             null,
         )
-        PlatformIdentifier.PLATFORM_CSES,
-        PlatformIdentifier.PLATFORM_HACKERRANK,
-        PlatformIdentifier.PLATFORM_NAUKRI,
-        PlatformIdentifier.PLATFORM_OTHER,
-        -> Triple(
+        normalized.contains("codeforces") -> Triple(
+            statusColors.codeforces.container,
+            statusColors.codeforces.content,
+            null,
+        )
+        normalized.contains("cses") || normalized.contains("interviewbit") -> Triple(
+            statusColors.cses.container,
+            statusColors.cses.content,
+            null,
+        )
+        normalized.contains("hackerrank") || normalized.contains("hackerearth") -> Triple(
+            statusColors.hackerRank.container,
+            statusColors.hackerRank.content,
+            null,
+        )
+        normalized.contains("naukri") || normalized.contains("coding ninjas") || normalized.contains("code360") -> Triple(
+            statusColors.naukri.container,
+            statusColors.naukri.content,
+            null,
+        )
+        platform.isNotBlank() -> Triple(
             MaterialTheme.colorScheme.surfaceVariant,
             MaterialTheme.colorScheme.onSurfaceVariant,
             null,
@@ -228,7 +250,7 @@ fun PlatformBadge(
     ) {
         Text(
             text = platform.ifBlank { PlatformIdentifier.PLATFORM_UNKNOWN },
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
             color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -238,31 +260,57 @@ fun PlatformBadge(
 }
 
 /**
- * Displays the authentic difficulty value exactly as stored in Room without invented text labels.
+ * Displays the authentic numeric difficulty value (1–5) with a color-graded dot indicator
+ * and without inventing non-existent text labels.
  */
 @Composable
 fun DifficultyBadge(
     difficulty: String,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
-    val label = if (difficulty.isNotBlank()) {
-        stringResource(R.string.roadmap_difficulty_value, difficulty)
-    } else {
-        stringResource(R.string.roadmap_difficulty_unavailable)
+    val statusColors = LocalDsaStatusColors.current
+    val trimmed = difficulty.trim()
+    val colors = when (trimmed) {
+        "1" -> statusColors.difficulty1
+        "2" -> statusColors.difficulty2
+        "3" -> statusColors.difficulty3
+        "4" -> statusColors.difficulty4
+        "5" -> statusColors.difficulty5
+        else -> null
     }
 
-    Box(
+    val bgColor = colors?.container ?: MaterialTheme.colorScheme.surfaceVariant
+    val fgColor = colors?.content ?: MaterialTheme.colorScheme.onSurfaceVariant
+    val dotColor = colors?.dot ?: MaterialTheme.colorScheme.onSurfaceVariant
+
+    val label = when {
+        trimmed.isNotBlank() && compact -> "L$trimmed"
+        trimmed.isNotBlank() -> stringResource(R.string.roadmap_difficulty_value, trimmed)
+        else -> stringResource(R.string.roadmap_difficulty_unavailable)
+    }
+
+    Row(
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(bgColor)
             .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(dotColor),
+        )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = MonoFontFamily,
+                fontWeight = FontWeight.SemiBold,
             ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = fgColor,
             maxLines = 1,
         )
     }
@@ -418,6 +466,7 @@ fun QuickStatusPickerBottomSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val haptics = LocalHapticFeedback.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -451,7 +500,15 @@ fun QuickStatusPickerBottomSheet(
                     TrackingOptionRow(
                         label = option.displayLabel,
                         selected = option == currentStatus,
-                        onClick = { onSelectStatus(option) },
+                        onClick = {
+                            val feedback = if (option == ProblemStatus.DONE) {
+                                HapticFeedbackType.LongPress
+                            } else {
+                                HapticFeedbackType.TextHandleMove
+                            }
+                            haptics.performHapticFeedback(feedback)
+                            onSelectStatus(option)
+                        },
                         testTag = "quick_status_option_${option.name.lowercase()}",
                     )
                 }

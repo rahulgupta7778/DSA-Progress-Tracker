@@ -1,45 +1,117 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f6f7f9;
+  /* Light Palette — Crisp Cool Alabaster + Cobalt Brand Alignment (#1A55D5) */
+  --bg-canvas: #f4f7fc;
   --bg-surface: #ffffff;
-  --bg-surface-subtle: #f0f2f7;
-  --bg-surface-hover: #edf0f5;
-  --border-subtle: #e4e8f0;
-  --border-strong: #cdd4e0;
-  --text-primary: #151922;
-  --text-secondary: #5d6575;
-  --accent-primary: #364fc7;
-  --accent-primary-hover: #2b41ab;
-  --accent-container: #e7ecff;
-  --accent-on-container: #1a2870;
-  --status-done-bg: #e6f4ea;
-  --status-done-fg: #1b5e32;
-  --status-tried-bg: #fff4e0;
-  --status-tried-fg: #7a4b00;
-  --status-error-bg: #ffeaea;
-  --status-error-fg: #c92a2a;
+  --bg-surface-subtle: #edf2fa;
+  --bg-surface-hover: #e4ecf8;
+  --border-subtle: #dfe7f4;
+  --border-strong: #c4d1e8;
+  --text-primary: #0f172a;
+  --text-secondary: #52607a;
+  --accent-primary: #1a55d5;
+  --accent-primary-hover: #1545b3;
+  --accent-secondary: #0ea5e9;
+  --accent-container: #e5eeff;
+  --accent-on-container: #103285;
+  --hero-glow: rgba(26, 85, 213, 0.08);
+  --status-done-bg: #e3f7ed;
+  --status-done-fg: #0f6d43;
+  --status-tried-bg: #fef3dc;
+  --status-tried-fg: #8c5200;
+  --status-error-bg: #ffe8ec;
+  --status-error-fg: #be123c;
+
+  /* Platform badge palettes (Light) */
+  --plat-lc-bg: #fff3db;
+  --plat-lc-fg: #9a5700;
+  --plat-gfg-bg: #e2f6ea;
+  --plat-gfg-fg: #12693c;
+  --plat-cf-bg: #e5eeff;
+  --plat-cf-fg: #1745ad;
+  --plat-cses-bg: #e1f5f8;
+  --plat-cses-fg: #0e6473;
+  --plat-hr-bg: #e3f7e8;
+  --plat-hr-fg: #166534;
+  --plat-naukri-bg: #efe9ff;
+  --plat-naukri-fg: #5b21b6;
+  --plat-other-bg: #edf2fa;
+  --plat-other-fg: #475569;
+
+  /* Difficulty 1-5 palettes (Light) */
+  --diff-1-bg: #e3f7ed;
+  --diff-1-fg: #0f6d43;
+  --diff-1-dot: #10b981;
+  --diff-2-bg: #e0f4fe;
+  --diff-2-fg: #0369a1;
+  --diff-2-dot: #0ea5e9;
+  --diff-3-bg: #fef3dc;
+  --diff-3-fg: #925400;
+  --diff-3-dot: #f59e0b;
+  --diff-4-bg: #ffedd5;
+  --diff-4-fg: #c2410c;
+  --diff-4-dot: #f97316;
+  --diff-5-bg: #ffe4e6;
+  --diff-5-fg: #be123c;
+  --diff-5-dot: #f43f5e;
 }
 
 .dark {
-  --bg-canvas: #101318;
-  --bg-surface: #171b22;
-  --bg-surface-subtle: #1e232d;
-  --bg-surface-hover: #202632;
-  --border-subtle: #262c39;
-  --border-strong: #3b4354;
-  --text-primary: #eceff4;
-  --text-secondary: #98a2b3;
-  --accent-primary: #748ffc;
-  --accent-primary-hover: #5c7cfa;
-  --accent-container: #232c4d;
-  --accent-on-container: #dce4ff;
-  --status-done-bg: #193324;
-  --status-done-fg: #a7e3b8;
-  --status-tried-bg: #382a14;
-  --status-tried-fg: #f5cf86;
-  --status-error-bg: #421a1a;
-  --status-error-fg: #ff8787;
+  /* Dark Palette — Midnight Cobalt (Deep Navy Developer Workspace) */
+  --bg-canvas: #080d1a;
+  --bg-surface: #0f172a;
+  --bg-surface-subtle: #162137;
+  --bg-surface-hover: #1c2a45;
+  --border-subtle: #1f2d49;
+  --border-strong: #2e4166;
+  --text-primary: #eef4ff;
+  --text-secondary: #94a6c8;
+  --accent-primary: #4d8bff;
+  --accent-primary-hover: #6ba0ff;
+  --accent-secondary: #38bdf8;
+  --accent-container: #172b54;
+  --accent-on-container: #d6e4ff;
+  --hero-glow: rgba(77, 139, 255, 0.14);
+  --status-done-bg: #103226;
+  --status-done-fg: #6ee7b7;
+  --status-tried-bg: #332510;
+  --status-tried-fg: #fcd34d;
+  --status-error-bg: #3b1620;
+  --status-error-fg: #fda4af;
+
+  /* Platform badge palettes (Midnight Cobalt Dark) */
+  --plat-lc-bg: #33250f;
+  --plat-lc-fg: #fbbf24;
+  --plat-gfg-bg: #103022;
+  --plat-gfg-fg: #6ee7b7;
+  --plat-cf-bg: #172b54;
+  --plat-cf-fg: #93c5fd;
+  --plat-cses-bg: #0f2e38;
+  --plat-cses-fg: #67e8f9;
+  --plat-hr-bg: #102e1f;
+  --plat-hr-fg: #86efac;
+  --plat-naukri-bg: #271b4a;
+  --plat-naukri-fg: #c4b5fd;
+  --plat-other-bg: #18233a;
+  --plat-other-fg: #a6b7d4;
+
+  /* Difficulty 1-5 palettes (Midnight Cobalt Dark) */
+  --diff-1-bg: #103226;
+  --diff-1-fg: #6ee7b7;
+  --diff-1-dot: #34d399;
+  --diff-2-bg: #0f2c42;
+  --diff-2-fg: #7dd3fc;
+  --diff-2-dot: #38bdf8;
+  --diff-3-bg: #332510;
+  --diff-3-fg: #fcd34d;
+  --diff-3-dot: #fbbf24;
+  --diff-4-bg: #3b2010;
+  --diff-4-fg: #fdba74;
+  --diff-4-dot: #fb923c;
+  --diff-5-bg: #3b1620;
+  --diff-5-fg: #fda4af;
+  --diff-5-dot: #fb7185;
 }
 
 html,
@@ -53,6 +125,51 @@ body,
 
 .font-mono-code {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Subtle micro-interactions */
+@keyframes dsa-pop {
+  0% {
+    transform: scale(0.86);
+  }
+  55% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes dsa-toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dsa-row-done-flash {
+  0% {
+    background-color: var(--status-done-bg);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.animate-dsa-pop {
+  animation: dsa-pop 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-dsa-toast {
+  animation: dsa-toast-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-row-done-flash {
+  animation: dsa-row-done-flash 850ms ease-out;
 }
 
 /* Custom subtle scrollbars for desktop tables and panels */

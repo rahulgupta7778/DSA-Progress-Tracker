@@ -8,19 +8,29 @@ import com.example.dsatracker.data.remote.AppReleaseInfo
 import com.example.dsatracker.data.remote.AppUpdateCheckResult
 import com.example.dsatracker.data.remote.AppUpdateChecker
 import com.example.dsatracker.domain.model.ActivityConsistencySummary
+import com.example.dsatracker.domain.model.CompletionMilestone
 import com.example.dsatracker.domain.model.DashboardSummary
+import com.example.dsatracker.domain.model.FocusProblemSelector
+import com.example.dsatracker.domain.model.MasterProblem
 import com.example.dsatracker.domain.model.PlatformProgressItem
+import com.example.dsatracker.domain.model.ProblemStatus
 import com.example.dsatracker.domain.model.SyncStatusSnapshot
 import com.example.dsatracker.domain.model.SyncTrigger
+import com.example.dsatracker.domain.model.UpNextProblem
 import com.example.dsatracker.domain.model.UserProfile
+import com.example.dsatracker.domain.model.UserProgress
 import com.example.dsatracker.domain.repository.PreferencesRepository
 import com.example.dsatracker.domain.repository.ProgressRepository
+import com.example.dsatracker.domain.repository.RoadmapRepository
 import com.example.dsatracker.domain.repository.SyncRepository
 import com.example.dsatracker.domain.repository.UserRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -37,22 +47,37 @@ sealed interface DashboardUiState {
         val syncStatus: SyncStatusSnapshot = SyncStatusSnapshot(),
         val installedVersion: String = BuildConfig.VERSION_NAME,
         val availableUpdate: AppReleaseInfo? = null,
+        val upNextProblem: UpNextProblem? = null,
     ) : DashboardUiState
     data object NoProfile : DashboardUiState
 }
 
 class DashboardViewModel(
     userRepository: UserRepository,
-    progressRepository: ProgressRepository,
+    private val progressRepository: ProgressRepository,
     private val syncRepository: SyncRepository? = null,
     private val preferencesRepository: PreferencesRepository? = null,
     private val appUpdateChecker: AppUpdateChecker? = null,
+    private val roadmapRepository: RoadmapRepository? = null,
 ) : ViewModel() {
 
     private val syncStatusFlow = syncRepository?.observeSyncStatus() ?: flowOf(SyncStatusSnapshot())
     private val dismissedUpdateFlow = preferencesRepository?.dismissedUpdateVersion ?: flowOf(null)
+    private val masterProblemsFlow = roadmapRepository?.observeMasterProblems() ?: flowOf(emptyList())
     private val latestAvailableRelease = MutableStateFlow<AppReleaseInfo?>(null)
     private val installedVersion: String = appUpdateChecker?.installedVersion ?: BuildConfig.VERSION_NAME
+
+    private val _celebrations = MutableSharedFlow<CompletionMilestone>(extraBufferCapacity = 4)
+    val celebrations: SharedFlow<CompletionMilestone> = _celebrations.asSharedFlow()
+
+    @Volatile
+    private var latestUserId: Long? = null
+
+    @Volatile
+    private var latestMasterProblems: List<MasterProblem> = emptyList()
+
+    @Volatile
+    private var latestProgressMap: Map<Long, UserProgress> = emptyMap()
 
     init {
         if (appUpdateChecker != null) {
@@ -69,14 +94,27 @@ class DashboardViewModel(
     val uiState: StateFlow<DashboardUiState> = userRepository.observeActiveUser()
         .flatMapLatest { user ->
             if (user == null) {
+                latestUserId = null
+                latestProgressMap = emptyMap()
                 flowOf(DashboardUiState.NoProfile)
             } else {
+                latestUserId = user.userId
+                val focusFlow = combine(
+                    masterProblemsFlow,
+                    progressRepository.observeProgressMapForUser(user.userId),
+                ) { problems, progressMap ->
+                    latestMasterProblems = problems
+                    latestProgressMap = progressMap
+                    FocusProblemSelector.selectUpNextProblem(problems, progressMap)
+                }
+
                 combine(
                     progressRepository.observeProgressAnalytics(user.userId),
                     syncStatusFlow,
                     latestAvailableRelease,
                     dismissedUpdateFlow,
-                ) { analytics, syncStatus, latestRelease, dismissedVersion ->
+                    focusFlow,
+                ) { analytics, syncStatus, latestRelease, dismissedVersion, upNextProblem ->
                     val visibleUpdate = latestRelease?.takeIf { release ->
                         dismissedVersion.isNullOrBlank() ||
                             !dismissedVersion.equals(release.versionTag, ignoreCase = true)
@@ -94,6 +132,7 @@ class DashboardViewModel(
                         syncStatus = syncStatus,
                         installedVersion = installedVersion,
                         availableUpdate = visibleUpdate,
+                        upNextProblem = upNextProblem,
                     )
                 }
             }
@@ -103,6 +142,26 @@ class DashboardViewModel(
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = DashboardUiState.Loading,
         )
+
+    fun markUpNextDone(problem: MasterProblem) {
+        val userId = latestUserId ?: return
+        val milestone = FocusProblemSelector.detectCompletionMilestone(
+            problem = problem,
+            masterProblems = latestMasterProblems,
+            progressMapBefore = latestProgressMap,
+            nextStatus = ProblemStatus.DONE,
+        )
+        viewModelScope.launch {
+            val result = progressRepository.updateProblemStatus(
+                userId = userId,
+                problemId = problem.problemId,
+                status = ProblemStatus.DONE,
+            )
+            if (result.isSuccess && milestone != null) {
+                _celebrations.tryEmit(milestone)
+            }
+        }
+    }
 
     fun dismissAvailableUpdate(versionTag: String) {
         viewModelScope.launch {
@@ -142,6 +201,7 @@ class DashboardViewModel(
             syncRepository: SyncRepository? = null,
             preferencesRepository: PreferencesRepository? = null,
             appUpdateChecker: AppUpdateChecker? = null,
+            roadmapRepository: RoadmapRepository? = null,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -151,6 +211,7 @@ class DashboardViewModel(
                     syncRepository = syncRepository,
                     preferencesRepository = preferencesRepository,
                     appUpdateChecker = appUpdateChecker,
+                    roadmapRepository = roadmapRepository,
                 ) as T
             }
         }
