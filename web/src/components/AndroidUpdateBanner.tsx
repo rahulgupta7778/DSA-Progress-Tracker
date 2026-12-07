@@ -1,4 +1,4 @@
-import { Download, ExternalLink, Smartphone, X } from 'lucide-react';
+import { Download, Smartphone, X } from 'lucide-react';
 import { useAndroidRelease } from '../context/AndroidReleaseContext';
 import { formatApkSize } from '../data/androidReleaseService';
 
@@ -65,8 +65,8 @@ export function AndroidUpdateBanner() {
 
             <p className="text-xs leading-relaxed">
               {isUpgradeFromPreviousDownload && downloadedVersion
-                ? `You previously downloaded ${downloadedVersion}. Uninstall the older APK if Android reports a conflict, then install ${release.version}. Your cloud-synced progress remains safe in Supabase.`
-                : `Download the Android APK to track your DSA roadmap on mobile with real-time sync. If you already have an older build installed, uninstall it first if prompted, then install ${release.version}.`}
+                ? `You previously downloaded ${downloadedVersion}. Uninstall the older APK if Android reports a conflict, then install ${release.version}. Your synced progress remains safe.`
+                : `Download the Android APK to track your DSA roadmap on mobile with automatic sync. If you already have an older build installed, uninstall it first if prompted, then install ${release.version}.`}
             </p>
 
             {summaryNote && (
@@ -101,21 +101,6 @@ export function AndroidUpdateBanner() {
         >
           <Download className="h-3.5 w-3.5" />
           Download APK{sizeLabel ? ` (${sizeLabel})` : ''}
-        </a>
-
-        <a
-          href={release.releasePageUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-strong)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          Release Notes
-          <ExternalLink className="h-3 w-3" />
         </a>
       </div>
     </div>

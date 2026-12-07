@@ -506,9 +506,9 @@ class ProfileViewModel(
                 is BackupRestoreOutcome.Success -> {
                     val modeLabel = if (outcome.mode == RestoreMode.MERGE) "Merge" else "Replace"
                     val storeLabel = if (outcome.cloudConfirmed) {
-                        "confirmed in Supabase and Room"
+                        "synced"
                     } else {
-                        "saved locally in Room"
+                        "saved locally"
                     }
                     val detailParts = buildList {
                         if (outcome.mode == RestoreMode.MERGE) {

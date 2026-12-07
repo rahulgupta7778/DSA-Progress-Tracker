@@ -283,7 +283,6 @@ fun ProfileScreen(
             item(key = "about_card") {
                 ProfileAboutCard(
                     installedVersion = uiState.installedVersion,
-                    seededRoadmapVersion = uiState.seededRoadmapVersion,
                 )
             }
         }

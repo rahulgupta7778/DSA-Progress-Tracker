@@ -61,20 +61,20 @@ sealed class AccountException(
     ) : AccountException(message)
 
     class NetworkError(
-        message: String = "Unable to reach Supabase right now. Check your internet connection and try again.",
+        message: String = "Unable to connect right now. Check your internet connection and try again.",
         cause: Throwable? = null,
     ) : AccountException(message, cause)
 
     class SupabaseNotConfigured(
-        message: String = "Supabase credentials are not configured. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in AI Studio Secrets.",
+        message: String = "Cloud service is not configured. Please contact the administrator.",
     ) : AccountException(message)
 
     class AlreadyLinkedToCloud(
-        message: String = "This local account is already linked to a Supabase cloud account.",
+        message: String = "This account is already linked.",
     ) : AccountException(message)
 
     class UnauthenticatedCloudSession(
-        message: String = "Please sign in with your Supabase email and password to continue.",
+        message: String = "Please sign in with your email and password to continue.",
     ) : AccountException(message)
 
     class EmailNotAuthorized(

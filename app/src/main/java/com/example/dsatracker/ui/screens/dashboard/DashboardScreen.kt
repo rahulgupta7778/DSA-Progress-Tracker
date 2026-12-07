@@ -20,10 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.HourglassEmpty
-import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +49,6 @@ import com.example.dsatracker.domain.model.UserProfile
 import com.example.dsatracker.ui.components.ActivityHeatmapCard
 import com.example.dsatracker.ui.components.AppUpdateBanner
 import com.example.dsatracker.ui.components.DsaCard
-import com.example.dsatracker.ui.components.KeyValueRow
 import com.example.dsatracker.ui.components.SectionHeader
 import com.example.dsatracker.ui.components.StatusPill
 import com.example.dsatracker.ui.components.SyncStatusBadge
@@ -243,18 +239,6 @@ private fun DashboardContent(
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Text(
-                    text = if (isInitialized) {
-                        stringResource(R.string.dashboard_progress_ready_message)
-                    } else {
-                        stringResource(R.string.dashboard_progress_empty_message)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
 
@@ -371,78 +355,6 @@ private fun DashboardContent(
 
             item(key = "dashboard_platform_card") {
                 PlatformProgressCard(platforms = platformProgress)
-            }
-        }
-
-        item(key = "continue_learning_header") {
-            Spacer(modifier = Modifier.height(4.dp))
-            SectionHeader(title = stringResource(R.string.section_continue_learning))
-        }
-
-        item(key = "continue_learning_card") {
-            DsaCard(
-                modifier = Modifier.testTag("continue_learning_card"),
-                contentPadding = 20.dp,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.PlayCircleOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isInitialized) {
-                                stringResource(R.string.continue_ready_title)
-                            } else {
-                                stringResource(R.string.continue_empty_title)
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = if (isInitialized) {
-                        stringResource(R.string.continue_ready_description)
-                    } else {
-                        stringResource(R.string.continue_empty_description)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                HorizontalDivider(
-                    thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                )
-                KeyValueRow(
-                    label = stringResource(R.string.status_collection_label),
-                    value = if (isInitialized) {
-                        stringResource(R.string.status_collection_loaded_value, summary.totalProblems)
-                    } else {
-                        stringResource(R.string.status_collection_value)
-                    },
-                    showDivider = true,
-                )
-                KeyValueRow(
-                    label = stringResource(R.string.status_storage_label),
-                    value = stringResource(R.string.status_storage_value),
-                    showDivider = false,
-                )
             }
         }
     }

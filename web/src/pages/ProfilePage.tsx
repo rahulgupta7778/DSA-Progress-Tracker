@@ -101,7 +101,7 @@ export function ProfilePage() {
       setConfirmDob('');
       setNewPassword('');
       setConfirmPassword('');
-      setPasswordSuccess('Password updated in Supabase Auth.');
+      setPasswordSuccess('Password updated successfully.');
     } catch (e2) {
       setPasswordError(e2 instanceof Error ? e2.message : 'Unable to change password.');
     } finally {
@@ -136,7 +136,6 @@ export function ProfilePage() {
             <ProfileRow label="Username" value={`@${profile?.username ?? '—'}`} />
             <ProfileRow label="Email" value={profile?.email ?? '—'} />
             <ProfileRow label="Date of Birth" value={profile?.dateOfBirth || 'Not set'} />
-            <ProfileRow label="Supabase User ID" value={profile?.id ?? '—'} mono />
           </dl>
         </section>
 
@@ -173,16 +172,6 @@ export function ProfilePage() {
             <ProfileRow label="Realtime Channel" value={syncStatus.realtimeState} />
             <ProfileRow label="Pending Uploads" value={String(syncStatus.pendingCount)} mono />
             <ProfileRow
-              label="Superseded Offline Edits"
-              value={String(syncStatus.supersededOfflineEditCount)}
-              mono
-            />
-            <ProfileRow
-              label="Replacement Generation"
-              value={`v${syncStatus.reconciledReplaceVersion}`}
-              mono
-            />
-            <ProfileRow
               label="Last Synced"
               value={
                 syncStatus.lastSyncedAtMs
@@ -205,8 +194,7 @@ export function ProfilePage() {
         >
           <h2 className="text-base font-semibold">Edit Username</h2>
           <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-            Updates your public profile username in Supabase and pushes immediately to all connected
-            devices.
+            Updates your profile username across all connected devices.
           </p>
 
           <form onSubmit={(e) => void handleSaveUsername(e)} className="space-y-3">
@@ -279,7 +267,7 @@ export function ProfilePage() {
             <h2 className="text-base font-semibold">Change Password</h2>
           </div>
           <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-            Confirm your registered Date of Birth to update your Supabase Auth password.
+            Confirm your registered Date of Birth to update your account password.
           </p>
 
           <form onSubmit={(e) => void handleChangePassword(e)} className="space-y-3">
@@ -385,6 +373,21 @@ export function ProfilePage() {
 
       {/* Android Mobile App (APK) Download & Update Status */}
       <AndroidAppDownloadCard variant="full" />
+
+      {/* About Application */}
+      <section
+        className="rounded-2xl border p-6 space-y-4"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        <h2 className="text-base font-semibold">About Application</h2>
+        <dl className="space-y-3 text-sm">
+          <ProfileRow label="Application" value="DSA Tracker" />
+          <ProfileRow label="Developed by" value="Rahul Gupta" />
+        </dl>
+      </section>
     </div>
   );
 }

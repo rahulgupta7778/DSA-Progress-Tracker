@@ -167,9 +167,8 @@ export function AndroidAppDownloadCard({ variant = 'full' }: AndroidAppDownloadC
       </div>
 
       <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-        Download the native Android APK to use DSA Tracker offline-first on your phone with instant
-        two-way Supabase sync. Whenever a newer APK version is published, a notification banner will
-        automatically alert you here on Web.
+        Download the Android app to track your DSA roadmap on mobile with automatic sync across
+        devices.
       </p>
 
       {status === 'loading' && !release && (
@@ -195,7 +194,7 @@ export function AndroidAppDownloadCard({ variant = 'full' }: AndroidAppDownloadC
 
       {status === 'no_release_yet' && !release && (
         <div
-          className="rounded-xl border p-4 text-xs space-y-2"
+          className="rounded-xl border p-4 text-xs space-y-1"
           style={{
             backgroundColor: 'var(--bg-surface-subtle)',
             borderColor: 'var(--border-subtle)',
@@ -203,13 +202,10 @@ export function AndroidAppDownloadCard({ variant = 'full' }: AndroidAppDownloadC
           }}
         >
           <p className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-            No public Android APK release found yet
+            No Android APK release available yet
           </p>
           <p>
-            Once an APK release is published to a public GitHub Release (for example by running the{' '}
-            <code className="font-mono-code">Build &amp; Publish Android APK Release</code> workflow),
-            the direct download button and update notifications will appear here automatically.
-            Note: GitHub hides releases on private repositories from web browsers.
+            The direct download link will appear here automatically once a release is published.
           </p>
         </div>
       )}
@@ -289,14 +285,14 @@ export function AndroidAppDownloadCard({ variant = 'full' }: AndroidAppDownloadC
             <p>
               Install the downloaded APK directly on your Android phone. If Android reports a
               package conflict with an older version, uninstall the older app first and install the
-              newer APK—your synced progress and notes stay safe in Supabase.
+              newer APK—your synced progress and notes stay safe.
             </p>
           </div>
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2.5">
-        {release && (
+      {release && (
+        <div className="flex flex-wrap items-center gap-2.5">
           <a
             href={release.apkDownloadUrl}
             download={release.apkFileName}
@@ -310,22 +306,8 @@ export function AndroidAppDownloadCard({ variant = 'full' }: AndroidAppDownloadC
             Download Android APK ({release.version})
             {sizeLabel ? ` · ${sizeLabel}` : ''}
           </a>
-        )}
-
-        <a
-          href={release?.releasePageUrl ?? releasesPageUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium"
-          style={{
-            borderColor: 'var(--border-strong)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          View GitHub Releases
-          <ExternalLink className="h-3.5 w-3.5" />
-        </a>
-      </div>
+        </div>
+      )}
     </section>
   );
 }

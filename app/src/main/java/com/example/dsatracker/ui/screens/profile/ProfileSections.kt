@@ -339,12 +339,6 @@ internal fun ProfileBackupRestoreCard(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.backup_unencrypted_notice),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
 
         backupStatusBanner?.let { banner ->
             Spacer(modifier = Modifier.height(12.dp))
@@ -701,7 +695,6 @@ internal fun ProfileAppUpdatesCard(
 @Composable
 internal fun ProfileAboutCard(
     installedVersion: String,
-    seededRoadmapVersion: Int,
 ) {
     DsaCard(
         modifier = Modifier.testTag("about_application_card"),
@@ -718,24 +711,9 @@ internal fun ProfileAboutCard(
             showDivider = true,
         )
         KeyValueRow(
-            label = stringResource(R.string.about_storage_label),
-            value = stringResource(R.string.about_storage_value),
-            showDivider = true,
-        )
-        KeyValueRow(
-            label = stringResource(R.string.about_roadmap_label),
-            value = if (seededRoadmapVersion > 0) {
-                "502 problems · 9 phases · Dataset v$seededRoadmapVersion"
-            } else {
-                stringResource(R.string.about_roadmap_value)
-            },
-            showDivider = true,
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = stringResource(R.string.about_description),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            label = stringResource(R.string.about_developer_label),
+            value = stringResource(R.string.about_developer_value),
+            showDivider = false,
         )
     }
 }

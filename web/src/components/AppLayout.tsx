@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import {
   BookmarkCheck,
-  Code2,
   HardDriveDownload,
   LayoutDashboard,
   ListChecks,
@@ -20,6 +19,7 @@ import { useAndroidRelease } from '../context/AndroidReleaseContext';
 import { useApp, type LogoutPreflightSummary } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
 import { AndroidUpdateBanner } from './AndroidUpdateBanner';
+import { BrandLogo } from './BrandLogo';
 import { SyncStatusPill } from './SyncStatusPill';
 import { SupersededEditsBanner } from './SupersededEditsBanner';
 
@@ -103,12 +103,7 @@ export function AppLayout() {
         className="flex items-center gap-2.5 border-b px-5 py-4"
         style={{ borderColor: 'var(--border-subtle)' }}
       >
-        <div
-          className="flex h-9 w-9 items-center justify-center rounded-xl text-white"
-          style={{ backgroundColor: 'var(--accent-primary)' }}
-        >
-          <Code2 className="h-5 w-5" />
-        </div>
+        <BrandLogo size="md" />
         <div className="min-w-0">
           <div className="text-sm font-bold tracking-tight">DSA Tracker</div>
           <div className="truncate text-xs" style={{ color: 'var(--text-secondary)' }}>
@@ -211,6 +206,13 @@ export function AppLayout() {
           <LogOut className="h-3.5 w-3.5" />
           Sign Out
         </button>
+
+        <p
+          className="pt-1 text-center text-[11px]"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          Developed by Rahul Gupta
+        </p>
       </div>
     </div>
   );
@@ -279,10 +281,11 @@ export function AppLayout() {
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div className="text-sm font-semibold truncate lg:hidden">DSA Tracker</div>
+            <div className="flex items-center gap-2 lg:hidden min-w-0">
+              <BrandLogo size="sm" />
+              <div className="text-sm font-semibold truncate">DSA Tracker</div>
+            </div>
             <div className="hidden lg:flex items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
-              <span>Real-time multi-device sync active</span>
-              <span>&bull;</span>
               <span className="font-mono-code">
                 {analytics.completedProblems}/{analytics.totalProblems || 502} Done
               </span>
@@ -369,7 +372,7 @@ export function AppLayout() {
                 {logoutModal.pendingCount > 0 && (
                   <p>
                     &bull; {logoutModal.pendingCount} pending progress edit
-                    {logoutModal.pendingCount === 1 ? '' : 's'} have not been uploaded to Supabase yet.
+                    {logoutModal.pendingCount === 1 ? '' : 's'} have not been synced yet.
                   </p>
                 )}
                 {logoutModal.quarantinedCount > 0 && (
@@ -385,8 +388,8 @@ export function AppLayout() {
               </div>
             ) : (
               <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                All progress is synchronized with Supabase. Signing out will clear your cached
-                progress from this browser.
+                All progress is synchronized. Signing out will clear your cached progress from this
+                browser.
               </p>
             )}
 

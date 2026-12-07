@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Download,
   FileJson,
-  Info,
   Loader2,
   ShieldCheck,
   Upload,
@@ -115,8 +114,7 @@ export function BackupPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Manual Backup &amp; Restore</h1>
         <p className="text-sm mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-          100% compatible with Android Phase 10 JSON backups (Format Version 1, lossless 64-bit
-          problem IDs).
+          Export your progress to a JSON file or restore from an existing DSA Tracker backup.
         </p>
       </div>
 
@@ -287,13 +285,13 @@ export function BackupPage() {
             )}
             <span className="text-sm font-medium">
               {validating
-                ? 'Running 12-point backup validation...'
+                ? 'Validating backup file...'
                 : selectedFileName
                   ? `Selected: ${selectedFileName} (click to choose another)`
                   : 'Choose a DSA Tracker JSON backup file'}
             </span>
             <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Validated strictly against your active Supabase session &amp; 502-problem roadmap
+              Validated against your active account and roadmap
             </span>
           </button>
 
@@ -339,9 +337,6 @@ export function BackupPage() {
                     Applied {restoreOutcome.appliedCount} record(s) ({restoreOutcome.addedCount} added,{' '}
                     {restoreOutcome.updatedCount} updated, {restoreOutcome.skippedOlderOrIdenticalCount}{' '}
                     older/identical skipped).
-                    {restoreOutcome.newReplaceVersion
-                      ? ` Replacement generation is now #${restoreOutcome.newReplaceVersion}.`
-                      : ''}
                   </p>
                 </>
               ) : (
@@ -382,11 +377,11 @@ export function BackupPage() {
               }
             >
               {preview.accountIdentityMatch === 'EXACT_CLOUD_MATCH'
-                ? 'Verified: Exact Supabase Account Match'
+                ? 'Verified: Account Match'
                 : preview.accountIdentityMatch === 'LOCAL_USERNAME_MATCH'
-                  ? 'Verified: Local Username Match'
+                  ? 'Verified: Username Match'
                   : preview.accountIdentityMatch === 'CLOUD_SESSION_EXPIRED'
-                    ? 'Blocked: Cloud Session Expired'
+                    ? 'Blocked: Session Expired'
                     : 'Blocked: Different Account'}
             </span>
           </div>
@@ -437,8 +432,8 @@ export function BackupPage() {
                 color: 'var(--status-error-fg)',
               }}
             >
-              Restore is blocked because this backup does not match your authenticated Supabase
-              account (<span className="font-semibold">@{preview.currentAccountUsername}</span>).
+              Restore is blocked because this backup does not match your signed-in account (
+              <span className="font-semibold">@{preview.currentAccountUsername}</span>).
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -474,25 +469,6 @@ export function BackupPage() {
           )}
         </section>
       )}
-
-      {/* Honest Browser Storage Privacy Notice */}
-      <div
-        className="flex items-start gap-3 rounded-2xl border p-4 text-xs"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-subtle)',
-          color: 'var(--text-secondary)',
-        }}
-      >
-        <Info className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
-        <p>
-          <strong style={{ color: 'var(--text-primary)' }}>Offline Browser Storage Notice:</strong>{' '}
-          Your problem progress and notes are cached in this browser&apos;s IndexedDB for offline
-          access and instant startup. Standard browser storage is not automatically encrypted at
-          rest. On shared or public computers, always sign out when finished to purge your local
-          cache.
-        </p>
-      </div>
 
       {/* Explicit Restore Confirmation Modal */}
       {confirmMode && preview && (

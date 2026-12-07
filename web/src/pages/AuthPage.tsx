@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { AlertCircle, CheckCircle2, Code2, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { AndroidAppDownloadCard } from '../components/AndroidAppDownloadCard';
+import { BrandLogo } from '../components/BrandLogo';
 import { useApp } from '../context/AppContext';
 import {
   normalizeEmail,
@@ -195,16 +196,11 @@ export function AuthPage() {
     >
       <div className="w-full max-w-md space-y-5">
         {/* Brand header */}
-        <div className="text-center space-y-2">
-          <div
-            className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-sm"
-            style={{ backgroundColor: 'var(--accent-primary)' }}
-          >
-            <Code2 className="h-6 w-6" />
-          </div>
+        <div className="text-center space-y-2.5">
+          <BrandLogo size="lg" className="mx-auto" />
           <h1 className="text-2xl font-bold tracking-tight">DSA Tracker</h1>
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Real-time multi-device companion for your 502-problem DSA roadmap
+            Your DSA Journey, Organized.
           </p>
         </div>
 
@@ -627,7 +623,7 @@ export function AuthPage() {
         <AndroidAppDownloadCard variant="compact" />
 
         <p className="text-center text-xs" style={{ color: 'var(--text-secondary)' }}>
-          Sign in with your approved DSA Tracker account to sync across Web and Android.
+          Developed by Rahul Gupta
         </p>
       </div>
     </div>

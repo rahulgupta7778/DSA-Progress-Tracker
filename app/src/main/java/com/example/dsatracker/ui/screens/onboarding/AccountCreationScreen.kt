@@ -28,7 +28,6 @@ import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -134,24 +133,20 @@ fun AccountCreationScreen(
         ) {
             DsaBrandMark(
                 contentDescription = stringResource(R.string.cd_app_logo),
-                size = 48.dp,
+                size = 56.dp,
             )
             Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = stringResource(
-                    when {
-                        uiState.isPasswordRecoveryMode -> R.string.recovery_eyebrow
-                        uiState.isForgotPasswordMode -> R.string.forgot_password_eyebrow
-                        isCloudMode && isRegisterMode -> R.string.cloud_register_eyebrow
-                        isCloudMode -> R.string.cloud_login_eyebrow
-                        isRegisterMode -> R.string.onboarding_eyebrow
-                        else -> R.string.login_eyebrow
-                    },
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
+            if (uiState.isPasswordRecoveryMode || uiState.isForgotPasswordMode) {
+                Text(
+                    text = stringResource(
+                        if (uiState.isPasswordRecoveryMode) R.string.recovery_eyebrow
+                        else R.string.forgot_password_eyebrow,
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
             Text(
                 text = stringResource(
                     when {
@@ -503,32 +498,14 @@ fun AccountCreationScreen(
             }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Lock,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(
-                        if (isCloudMode) R.string.cloud_profile_notice
-                        else R.string.local_profile_notice,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                text = stringResource(R.string.developed_by_credit),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         }
     }
 }

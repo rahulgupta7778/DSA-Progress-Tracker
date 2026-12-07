@@ -1,7 +1,7 @@
 package com.example.dsatracker.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,13 +26,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.R
 
 /**
  * Clean, shadow-free bordered card consistent with minimalist developer productivity tools.
@@ -56,7 +56,7 @@ fun DsaCard(
 }
 
 /**
- * Minimal geometric tree mark matching the app launcher icon for Splash and Onboarding headers.
+ * Unified DSA Tracker brand logo shared across launcher icon, Splash, Auth, and Web.
  */
 @Composable
 fun DsaBrandMark(
@@ -64,42 +64,24 @@ fun DsaBrandMark(
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
 ) {
-    val containerColor = MaterialTheme.colorScheme.primary
-    val lineColor = MaterialTheme.colorScheme.onPrimary
-    val accentNodeColor = MaterialTheme.colorScheme.primaryContainer
-
+    val shape = RoundedCornerShape((size.value * 0.24f).dp)
     Box(
         modifier = modifier
             .size(size)
-            .clip(MaterialTheme.shapes.medium)
-            .background(containerColor)
-            .semantics { this.contentDescription = contentDescription },
+            .clip(shape)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                shape = shape,
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.size(size * 0.6f)) {
-            val w = this.size.width
-            val h = this.size.height
-            val strokeWidth = w * 0.09f
-            val nodeRadius = w * 0.11f
-
-            val root = Offset(w * 0.50f, h * 0.22f)
-            val leftMid = Offset(w * 0.28f, h * 0.55f)
-            val rightMid = Offset(w * 0.72f, h * 0.55f)
-            val leftLeaf = Offset(w * 0.16f, h * 0.84f)
-            val rightLeaf = Offset(w * 0.84f, h * 0.84f)
-
-            drawLine(lineColor, root, leftMid, strokeWidth = strokeWidth, cap = StrokeCap.Round)
-            drawLine(lineColor, root, rightMid, strokeWidth = strokeWidth, cap = StrokeCap.Round)
-            drawLine(lineColor, leftMid, leftLeaf, strokeWidth = strokeWidth, cap = StrokeCap.Round)
-            drawLine(lineColor, rightMid, rightLeaf, strokeWidth = strokeWidth, cap = StrokeCap.Round)
-
-            drawCircle(lineColor, radius = nodeRadius * 1.15f, center = root)
-            drawCircle(accentNodeColor, radius = nodeRadius * 0.58f, center = root)
-            drawCircle(lineColor, radius = nodeRadius, center = leftMid)
-            drawCircle(lineColor, radius = nodeRadius, center = rightMid)
-            drawCircle(lineColor, radius = nodeRadius * 0.85f, center = leftLeaf)
-            drawCircle(lineColor, radius = nodeRadius * 0.85f, center = rightLeaf)
-        }
+        Image(
+            painter = painterResource(id = R.drawable.dsa_tracker_logo),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 
