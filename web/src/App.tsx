@@ -5,6 +5,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AppLayout } from './components/AppLayout';
 import { AuthPage } from './pages/AuthPage';
+import { LandingPage } from './pages/LandingPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ProblemsPage } from './pages/ProblemsPage';
 import { RevisitPage } from './pages/RevisitPage';
@@ -12,7 +13,7 @@ import { BackupPage } from './pages/BackupPage';
 import { ProfilePage } from './pages/ProfilePage';
 
 function AppRoutes() {
-  const { isInitializing, profile, isPasswordRecoveryMode } = useApp();
+  const { isInitializing, profile, isPasswordRecoveryMode, accessNotice } = useApp();
 
   if (isInitializing) {
     return (
@@ -28,11 +29,24 @@ function AppRoutes() {
     );
   }
 
-  if (isPasswordRecoveryMode || !profile) {
+  if (isPasswordRecoveryMode) {
     return (
       <Routes>
         <Route path="/auth" element={<AuthPage />} />
         <Route path="*" element={<Navigate to="/auth" replace />} />
+      </Routes>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <Routes>
+        <Route
+          path="/"
+          element={accessNotice ? <Navigate to="/auth" replace /> : <LandingPage />}
+        />
+        <Route path="/auth" element={<AuthPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
   }

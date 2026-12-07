@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { AndroidAppDownloadCard } from '../components/AndroidAppDownloadCard';
 import { BrandLogo } from '../components/BrandLogo';
 import { useApp } from '../context/AppContext';
@@ -26,7 +27,18 @@ export function AuthPage() {
     accessNotice,
     clearAccessNotice,
   } = useApp();
-  const [tab, setTab] = useState<AuthTab>('signin');
+  const [searchParams] = useSearchParams();
+  const initialMode = searchParams.get('mode') === 'signup' ? 'signup' : 'signin';
+  const [tab, setTab] = useState<AuthTab>(initialMode);
+
+  useEffect(() => {
+    const requested = searchParams.get('mode');
+    if (requested === 'signup') {
+      setTab('signup');
+    } else if (requested === 'signin') {
+      setTab('signin');
+    }
+  }, [searchParams]);
 
   // Sign In fields (Email, Password)
   const [loginEmail, setLoginEmail] = useState('');
@@ -195,9 +207,24 @@ export function AuthPage() {
       style={{ backgroundColor: 'var(--bg-canvas)' }}
     >
       <div className="w-full max-w-md space-y-5">
+        {!isPasswordRecoveryMode && (
+          <div>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-xs font-medium transition-opacity hover:opacity-80"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Home
+            </Link>
+          </div>
+        )}
+
         {/* Brand header */}
         <div className="text-center space-y-2.5">
-          <BrandLogo size="lg" className="mx-auto" />
+          <Link to="/" className="inline-block">
+            <BrandLogo size="lg" className="mx-auto" />
+          </Link>
           <h1 className="text-2xl font-bold tracking-tight">DSA Tracker</h1>
           <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
             Your DSA Journey, Organized.
