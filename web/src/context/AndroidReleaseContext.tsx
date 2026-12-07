@@ -6,6 +6,7 @@ import {
   hasUnseenAndroidApkUpdate,
   readAcknowledgedApkVersion,
   readDownloadedApkVersion,
+  readLastKnownRelease,
   writeAcknowledgedApkVersion,
   writeDownloadedApkVersion,
   type AndroidApkRelease,
@@ -34,8 +35,11 @@ export function AndroidReleaseProvider({ children }: { children: React.ReactNode
   const repo = useMemo(() => getConfiguredGithubRepo(), []);
   const releasesPageUrl = useMemo(() => getGithubReleasesPageUrl(repo), [repo]);
 
-  const [status, setStatus] = useState<AndroidReleaseFetchStatus | 'loading'>('loading');
-  const [release, setRelease] = useState<AndroidApkRelease | null>(null);
+  const initialCachedRelease = useMemo(() => readLastKnownRelease(repo), [repo]);
+  const [status, setStatus] = useState<AndroidReleaseFetchStatus | 'loading'>(() =>
+    initialCachedRelease ? 'available' : 'loading',
+  );
+  const [release, setRelease] = useState<AndroidApkRelease | null>(initialCachedRelease);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isChecking, setIsChecking] = useState(false);
   const [downloadedVersion, setDownloadedVersion] = useState<string | null>(() =>
@@ -72,16 +76,14 @@ export function AndroidReleaseProvider({ children }: { children: React.ReactNode
 
     void checkForUpdates(false);
 
-    const handleReconnectOrFocus = () => {
+    const handleReconnect = () => {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       void checkForUpdates(false);
     };
 
-    window.addEventListener('online', handleReconnectOrFocus);
-    window.addEventListener('focus', handleReconnectOrFocus);
+    window.addEventListener('online', handleReconnect);
     return () => {
-      window.removeEventListener('online', handleReconnectOrFocus);
-      window.removeEventListener('focus', handleReconnectOrFocus);
+      window.removeEventListener('online', handleReconnect);
     };
   }, [checkForUpdates]);
 

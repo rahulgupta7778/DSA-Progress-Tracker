@@ -150,4 +150,59 @@ describe('Android APK Release Service & Update Notification Logic', () => {
     expect(result.release).toBeNull();
     expect(result.errorMessage).toBeNull();
   });
+
+  it('returns clean fallback status without error message on HTTP 403 rate limit and preserves last cached release', async () => {
+    const rateLimitedFetch = (async () =>
+      new Response(JSON.stringify({ message: 'API rate limit exceeded' }), {
+        status: 403,
+      })) as typeof fetch;
+
+    // Cold cache + 403 -> silent fallback status, no scary error message
+    const coldResult = await fetchLatestAndroidApkRelease({
+      repo: DEFAULT_GITHUB_REPO,
+      forceRefresh: true,
+      fetchImpl: rateLimitedFetch,
+      nowMs: 1_760_000_000_000,
+    });
+    expect(coldResult.status).toBe('fallback');
+    expect(coldResult.release).toBeNull();
+    expect(coldResult.errorMessage).toBeNull();
+
+    // Populate cache with a real release, then expire TTL and hit 403 -> keeps cached release seamlessly
+    const okFetch = (async () =>
+      new Response(
+        JSON.stringify({
+          tag_name: 'v1.0.5',
+          name: 'DSA Tracker v1.0.5',
+          html_url: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/tag/v1.0.5`,
+          draft: false,
+          assets: [
+            {
+              name: 'DSA-Tracker-v1.0.5.apk',
+              browser_download_url: `https://github.com/${DEFAULT_GITHUB_REPO}/releases/download/v1.0.5/DSA-Tracker-v1.0.5.apk`,
+              size: 14_000_000,
+            },
+          ],
+        }),
+        { status: 200 },
+      )) as typeof fetch;
+
+    const okResult = await fetchLatestAndroidApkRelease({
+      repo: DEFAULT_GITHUB_REPO,
+      forceRefresh: true,
+      fetchImpl: okFetch,
+      nowMs: 1_760_000_000_000,
+    });
+    expect(okResult.status).toBe('available');
+
+    const staleFallback = await fetchLatestAndroidApkRelease({
+      repo: DEFAULT_GITHUB_REPO,
+      forceRefresh: true,
+      fetchImpl: rateLimitedFetch,
+      nowMs: 1_760_003_600_000,
+    });
+    expect(staleFallback.status).toBe('available');
+    expect(staleFallback.release?.version).toBe('v1.0.5');
+    expect(staleFallback.errorMessage).toBeNull();
+  });
 });

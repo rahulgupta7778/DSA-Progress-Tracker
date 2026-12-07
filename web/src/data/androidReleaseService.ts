@@ -16,6 +16,7 @@ export interface AndroidApkRelease {
 export type AndroidReleaseFetchStatus =
   | 'available'
   | 'no_release_yet'
+  | 'fallback'
   | 'error';
 
 export interface AndroidReleaseFetchResult {
@@ -49,9 +50,11 @@ interface GitHubReleaseRaw {
 }
 
 const CACHE_KEY = 'dsa_tracker_android_apk_cache_v1';
+const COOLDOWN_UNTIL_KEY = 'dsa_tracker_android_apk_cooldown_until_v1';
 const ACKNOWLEDGED_VERSION_KEY = 'dsa_tracker_android_apk_acknowledged_version_v1';
 const DOWNLOADED_VERSION_KEY = 'dsa_tracker_android_apk_downloaded_version_v1';
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const RATE_LIMIT_COOLDOWN_MS = 15 * 60 * 1000; // 15 minutes
 
 export function getConfiguredGithubRepo(): string {
   const fromEnv = (import.meta.env?.VITE_GITHUB_REPO as string | undefined)?.trim();
@@ -62,7 +65,7 @@ export function getConfiguredGithubRepo(): string {
 }
 
 export function getGithubReleasesPageUrl(repo: string = getConfiguredGithubRepo()): string {
-  return `https://github.com/${repo}/releases`;
+  return `https://github.com/${repo}/releases/latest`;
 }
 
 export function getGithubLatestReleaseApiUrl(repo: string = getConfiguredGithubRepo()): string {
@@ -227,6 +230,22 @@ export function writeDownloadedApkVersion(version: string): void {
   }
 }
 
+export function readLastKnownRelease(
+  repo: string = getConfiguredGithubRepo(),
+): AndroidApkRelease | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedReleasePayload;
+    if (parsed.repo !== repo || parsed.status !== 'available' || !parsed.release) {
+      return null;
+    }
+    return parsed.release;
+  } catch {
+    return null;
+  }
+}
+
 function readCachedRelease(repo: string, nowMs: number): AndroidReleaseFetchResult | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
@@ -250,6 +269,33 @@ function readCachedRelease(repo: string, nowMs: number): AndroidReleaseFetchResu
   }
 }
 
+function readRateLimitCooldownUntil(): number {
+  try {
+    const raw = localStorage.getItem(COOLDOWN_UNTIL_KEY);
+    if (!raw) return 0;
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeRateLimitCooldown(untilMs: number): void {
+  try {
+    localStorage.setItem(COOLDOWN_UNTIL_KEY, String(untilMs));
+  } catch {
+    // Ignore storage quota / private-mode errors
+  }
+}
+
+function clearRateLimitCooldown(): void {
+  try {
+    localStorage.removeItem(COOLDOWN_UNTIL_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function writeCachedRelease(repo: string, result: AndroidReleaseFetchResult): void {
   // Only cache found releases so newly published or newly publicized releases appear immediately.
   if (result.status !== 'available' || !result.release) return;
@@ -266,6 +312,24 @@ function writeCachedRelease(repo: string, result: AndroidReleaseFetchResult): vo
   }
 }
 
+function buildFallbackResult(repo: string, nowMs: number): AndroidReleaseFetchResult {
+  const staleRelease = readLastKnownRelease(repo);
+  if (staleRelease) {
+    return {
+      status: 'available',
+      release: staleRelease,
+      errorMessage: null,
+      checkedAtMs: nowMs,
+    };
+  }
+  return {
+    status: 'fallback',
+    release: null,
+    errorMessage: null,
+    checkedAtMs: nowMs,
+  };
+}
+
 export async function fetchLatestAndroidApkRelease(options?: {
   repo?: string;
   forceRefresh?: boolean;
@@ -279,15 +343,14 @@ export async function fetchLatestAndroidApkRelease(options?: {
   if (!options?.forceRefresh) {
     const cached = readCachedRelease(repo, nowMs);
     if (cached) return cached;
+
+    if (nowMs < readRateLimitCooldownUntil()) {
+      return buildFallbackResult(repo, nowMs);
+    }
   }
 
   if (!fetchFn) {
-    return {
-      status: 'error',
-      release: null,
-      errorMessage: 'Network fetch is unavailable in this environment.',
-      checkedAtMs: nowMs,
-    };
+    return buildFallbackResult(repo, nowMs);
   }
 
   try {
@@ -339,17 +402,13 @@ export async function fetchLatestAndroidApkRelease(options?: {
     }
 
     if (!response.ok) {
-      return {
-        status: 'error',
-        release: null,
-        errorMessage:
-          response.status === 403
-            ? 'GitHub API rate limit reached temporarily. You can still view releases directly on GitHub.'
-            : `Unable to check for Android APK updates right now (HTTP ${response.status}).`,
-        checkedAtMs: nowMs,
-      };
+      if (response.status === 403 || response.status === 429) {
+        writeRateLimitCooldown(nowMs + RATE_LIMIT_COOLDOWN_MS);
+      }
+      return buildFallbackResult(repo, nowMs);
     }
 
+    clearRateLimitCooldown();
     const json = (await response.json()) as unknown;
     const parsed = parseGithubReleasePayload(json);
 
@@ -373,11 +432,6 @@ export async function fetchLatestAndroidApkRelease(options?: {
     writeCachedRelease(repo, result);
     return result;
   } catch {
-    return {
-      status: 'error',
-      release: null,
-      errorMessage: 'Could not reach GitHub Releases while offline or blocked by network.',
-      checkedAtMs: nowMs,
-    };
+    return buildFallbackResult(repo, nowMs);
   }
 }

@@ -1,5 +1,4 @@
 import {
-  AlertCircle,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -18,7 +17,6 @@ export function AndroidAppDownloadCard({ variant = 'full' }: AndroidAppDownloadC
     releasesPageUrl,
     status,
     release,
-    errorMessage,
     isChecking,
     downloadedVersion,
     hasUnseenUpdate,
@@ -74,7 +72,7 @@ export function AndroidAppDownloadCard({ variant = 'full' }: AndroidAppDownloadC
               <p className="text-[11px] truncate" style={{ color: 'var(--text-secondary)' }}>
                 {release
                   ? `Official APK${sizeLabel ? ` · ${sizeLabel}` : ''} · Syncs with this account`
-                  : 'Download the Android APK from GitHub Releases'}
+                  : 'Official Android APK · Syncs with this account'}
               </p>
             </div>
           </div>
@@ -97,14 +95,12 @@ export function AndroidAppDownloadCard({ variant = 'full' }: AndroidAppDownloadC
               href={releasesPageUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium"
-              style={{
-                borderColor: 'var(--border-strong)',
-                color: 'var(--text-primary)',
-              }}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white"
+              style={{ backgroundColor: 'var(--accent-primary)' }}
+              data-testid="auth-download-apk-fallback-link"
             >
-              Releases
-              <ExternalLink className="h-3 w-3" />
+              <Download className="h-3.5 w-3.5" />
+              Get APK
             </a>
           )}
         </div>
@@ -173,22 +169,42 @@ export function AndroidAppDownloadCard({ variant = 'full' }: AndroidAppDownloadC
 
       {status === 'loading' && !release && (
         <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-          Checking GitHub Releases for the latest Android APK...
+          Checking for the latest Android APK...
         </p>
       )}
 
-      {status === 'error' && errorMessage && (
+      {(status === 'fallback' || status === 'error') && !release && (
         <div
-          className="flex items-start gap-2 rounded-xl border p-3 text-xs"
+          className="rounded-xl border p-4 space-y-3"
           style={{
-            backgroundColor: 'var(--status-error-bg)',
-            borderColor: 'var(--border-strong)',
-            color: 'var(--status-error-fg)',
+            backgroundColor: 'var(--bg-surface-subtle)',
+            borderColor: 'var(--border-subtle)',
           }}
-          role="alert"
+          data-testid="android-download-fallback-panel"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{errorMessage}</span>
+          <div className="space-y-1">
+            <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+              Official Android APK Ready
+            </p>
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+              Download the latest signed APK directly from the official release page. Your progress,
+              revisit queue, and personal notes stay automatically synced with your account.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <a
+              href={releasesPageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-95"
+              style={{ backgroundColor: 'var(--accent-primary)' }}
+              data-testid="android-fallback-download-link"
+            >
+              <Download className="h-4 w-4" />
+              Download Latest APK
+              <ExternalLink className="h-3.5 w-3.5 opacity-80" />
+            </a>
+          </div>
         </div>
       )}
 
