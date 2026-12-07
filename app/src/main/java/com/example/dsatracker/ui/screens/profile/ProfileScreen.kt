@@ -32,6 +32,7 @@ import com.example.dsatracker.data.backup.SafBackupFileHelper
 import com.example.dsatracker.domain.model.SyncStatus
 import com.example.dsatracker.ui.components.SectionHeader
 import com.example.dsatracker.ui.components.SyncStatusCard
+import com.example.dsatracker.ui.components.openTrustedReleaseUrl
 import kotlinx.coroutines.launch
 
 @Composable
@@ -258,6 +259,22 @@ fun ProfileScreen(
                 )
             }
 
+            item(key = "updates_header") {
+                Spacer(modifier = Modifier.height(4.dp))
+                SectionHeader(title = stringResource(R.string.profile_section_updates))
+            }
+
+            item(key = "updates_card") {
+                ProfileAppUpdatesCard(
+                    installedVersion = uiState.installedVersion,
+                    updateState = uiState.appUpdateState,
+                    onCheckForUpdates = viewModel::checkForAppUpdates,
+                    onDownloadRelease = { release ->
+                        openTrustedReleaseUrl(context, release.primaryOpenUrl)
+                    },
+                )
+            }
+
             item(key = "about_header") {
                 Spacer(modifier = Modifier.height(4.dp))
                 SectionHeader(title = stringResource(R.string.profile_section_about))
@@ -265,6 +282,7 @@ fun ProfileScreen(
 
             item(key = "about_card") {
                 ProfileAboutCard(
+                    installedVersion = uiState.installedVersion,
                     seededRoadmapVersion = uiState.seededRoadmapVersion,
                 )
             }

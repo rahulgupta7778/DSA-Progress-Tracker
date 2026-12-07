@@ -8,6 +8,7 @@ import {
   Loader2,
   Target,
 } from 'lucide-react';
+import { ActivityHeatmapCard } from '../components/ActivityHeatmapCard';
 import { useApp } from '../context/AppContext';
 import { PROBLEM_STATUSES, type ProblemStatus } from '../domain/models';
 import type { BucketProgress } from '../domain/analytics';
@@ -16,6 +17,7 @@ export function DashboardPage() {
   const {
     profile,
     analytics,
+    progressMap,
     masterProblemsLoading,
     masterProblemsError,
     reloadMasterProblems,
@@ -260,6 +262,9 @@ export function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Real Daily Activity Heatmap & Consistency Tracker */}
+      <ActivityHeatmapCard progressMap={progressMap} />
 
       {/* Exact 5-Status Breakdown */}
       <section

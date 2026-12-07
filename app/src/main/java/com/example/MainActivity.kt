@@ -34,14 +34,29 @@ class MainActivity : ComponentActivity() {
         val data = intent?.data ?: return
         if (!data.scheme.equals(SupabaseConfig.AUTH_REDIRECT_SCHEME, ignoreCase = true)) return
 
+        val isPasswordRecovery = isRecoveryCallbackUri(data)
         val appContainer = (application as DsaTrackerApplication).appContainer
         val client = appContainer.supabaseClientProvider.getClientOrNull() ?: return
         runCatching {
             client.handleDeeplinks(intent) {
                 lifecycleScope.launch {
-                    appContainer.userRepository.onCloudAuthCallbackReceived()
+                    appContainer.userRepository.onCloudAuthCallbackReceived(
+                        isPasswordRecovery = isPasswordRecovery,
+                    )
                 }
             }
+        }
+    }
+
+    private fun isRecoveryCallbackUri(uri: android.net.Uri): Boolean {
+        val queryType = runCatching { uri.getQueryParameter("type") }.getOrNull()
+        if (queryType.equals("recovery", ignoreCase = true)) return true
+        val fragment = uri.fragment.orEmpty()
+        return fragment.split('&').any { pair ->
+            val parts = pair.split('=', limit = 2)
+            parts.size == 2 &&
+                parts[0].equals("type", ignoreCase = true) &&
+                parts[1].equals("recovery", ignoreCase = true)
         }
     }
 }

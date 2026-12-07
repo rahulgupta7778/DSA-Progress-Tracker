@@ -80,6 +80,7 @@ data class ProgressDashboardAnalytics(
     val revisitDistribution: List<RevisitCountItem>,
     val revisitMarkedProblems: List<MasterProblem>,
     val canRevisitProblems: List<MasterProblem>,
+    val activityConsistency: ActivityConsistencySummary = ActivityConsistencySummary.EMPTY,
 ) {
     val isRoadmapEmpty: Boolean get() = totalProblems == 0
 
@@ -289,6 +290,10 @@ object ProgressAnalyticsCalculator {
                     .thenBy { it.platformName },
             )
 
+        val activityConsistency = ActivityConsistencyCalculator.compute(
+            userProgress = progressByProblemId.values.toList(),
+        )
+
         return ProgressDashboardAnalytics(
             totalProblems = totalCount,
             completedProblems = completedCount,
@@ -302,6 +307,7 @@ object ProgressAnalyticsCalculator {
             revisitDistribution = revisitDistribution,
             revisitMarkedProblems = revisitMarked,
             canRevisitProblems = canRevisit,
+            activityConsistency = activityConsistency,
         )
     }
 

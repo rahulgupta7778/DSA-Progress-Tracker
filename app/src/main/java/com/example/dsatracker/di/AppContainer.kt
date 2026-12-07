@@ -6,7 +6,9 @@ import com.example.dsatracker.data.backup.BackupRestoreEngine
 import com.example.dsatracker.data.database.DsaTrackerDatabase
 import com.example.dsatracker.data.database.RoadmapSeeder
 import com.example.dsatracker.data.preferences.AppPreferencesDataStore
+import com.example.dsatracker.data.remote.AppUpdateChecker
 import com.example.dsatracker.data.remote.CloudProgressGateway
+import com.example.dsatracker.data.remote.GitHubAppUpdateChecker
 import com.example.dsatracker.data.remote.SupabaseAuthGateway
 import com.example.dsatracker.data.remote.SupabaseAuthGatewayImpl
 import com.example.dsatracker.data.remote.SupabaseClientProvider
@@ -48,6 +50,7 @@ interface AppContainer {
     val preferencesRepository: PreferencesRepository
     val syncRepository: SyncRepository
     val backupRepository: BackupRepository
+    val appUpdateChecker: AppUpdateChecker
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -199,5 +202,9 @@ class DefaultAppContainer(context: Context) : AppContainer {
             userRepository = userRepository,
             backupRestoreEngine = backupRestoreEngine,
         )
+    }
+
+    override val appUpdateChecker: AppUpdateChecker by lazy {
+        GitHubAppUpdateChecker()
     }
 }

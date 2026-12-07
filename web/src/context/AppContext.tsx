@@ -63,6 +63,7 @@ interface AppContextValue {
   authExpiredMessage: string | null;
   accessNotice: string | null;
   clearAccessNotice: () => void;
+  isPasswordRecoveryMode: boolean;
 
   signUp: (params: {
     username: string;
@@ -71,6 +72,9 @@ interface AppContextValue {
     dateOfBirthIso: string;
   }) => Promise<SignUpOutcome>;
   signIn: (params: { email: string; password: string }) => Promise<UserProfile>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  completePasswordRecovery: (newPassword: string) => Promise<void>;
+  cancelPasswordRecovery: () => Promise<void>;
   getLogoutPreflight: () => Promise<LogoutPreflightSummary>;
   confirmSignOut: (options: { syncBeforeSignOut: boolean }) => Promise<{
     completed: boolean;
@@ -151,6 +155,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [syncStatus, setSyncStatus] = useState<SyncStatusSnapshot>(DEFAULT_SYNC_SNAPSHOT);
   const [authExpiredMessage, setAuthExpiredMessage] = useState<string | null>(null);
   const [accessNotice, setAccessNotice] = useState<string | null>(null);
+  const [isPasswordRecoveryMode, setIsPasswordRecoveryMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const hash = window.location.hash ?? '';
+    const search = window.location.search ?? '';
+    return hash.includes('type=recovery') || search.includes('type=recovery');
+  });
 
   const clearAccessNotice = useCallback(() => {
     setAccessNotice(null);
@@ -355,6 +365,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     void bootstrap();
 
     const { data: authSub } = client.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecoveryMode(true);
+        setIsInitializing(false);
+        return;
+      }
       if (event === 'SIGNED_OUT') {
         activeUserIdRef.current = null;
         setProfile(null);
@@ -362,6 +377,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setQuarantinedEdits([]);
         setSyncStatus(DEFAULT_SYNC_SNAPSHOT);
         setAuthExpiredMessage(null);
+        setIsPasswordRecoveryMode(false);
         void syncEngineRef.current?.stop();
       }
     });
@@ -400,11 +416,57 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         throw new Error('Supabase environment variables are not configured.');
       }
       const signedInProfile = await gateway.signIn(params);
+      setIsPasswordRecoveryMode(false);
       await activateAuthenticatedUser(signedInProfile);
       return signedInProfile;
     },
     [activateAuthenticatedUser],
   );
+
+  const requestPasswordReset = useCallback(async (email: string): Promise<void> => {
+    const gateway = gatewayRef.current;
+    if (!gateway) {
+      throw new Error('Supabase environment variables are not configured.');
+    }
+    const redirectTo =
+      typeof window !== 'undefined' && window.location.origin
+        ? `${window.location.origin}/auth`
+        : undefined;
+    await gateway.sendPasswordResetEmail(email, redirectTo);
+  }, []);
+
+  const completePasswordRecovery = useCallback(
+    async (newPassword: string): Promise<void> => {
+      const gateway = gatewayRef.current;
+      if (!gateway) {
+        throw new Error('Supabase environment variables are not configured.');
+      }
+      await gateway.completePasswordRecovery(newPassword);
+      setIsPasswordRecoveryMode(false);
+      if (typeof window !== 'undefined' && window.location.hash) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      const liveProfile = await gateway.getLiveSessionProfile().catch(() => null);
+      if (liveProfile) {
+        await activateAuthenticatedUser(liveProfile);
+      }
+    },
+    [activateAuthenticatedUser],
+  );
+
+  const cancelPasswordRecovery = useCallback(async (): Promise<void> => {
+    setIsPasswordRecoveryMode(false);
+    if (typeof window !== 'undefined' && window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    try {
+      await gatewayRef.current?.signOut();
+    } catch {
+      // Ignore best-effort sign-out failure when exiting recovery screen.
+    }
+    activeUserIdRef.current = null;
+    setProfile(null);
+  }, []);
 
   const getLogoutPreflight = useCallback(async (): Promise<LogoutPreflightSummary> => {
     const uid = activeUserIdRef.current;
@@ -627,8 +689,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       authExpiredMessage,
       accessNotice,
       clearAccessNotice,
+      isPasswordRecoveryMode,
       signUp,
       signIn,
+      requestPasswordReset,
+      completePasswordRecovery,
+      cancelPasswordRecovery,
       getLogoutPreflight,
       confirmSignOut,
       updateProblemStatus,
@@ -658,8 +724,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       authExpiredMessage,
       accessNotice,
       clearAccessNotice,
+      isPasswordRecoveryMode,
       signUp,
       signIn,
+      requestPasswordReset,
+      completePasswordRecovery,
+      cancelPasswordRecovery,
       getLogoutPreflight,
       confirmSignOut,
       updateProblemStatus,

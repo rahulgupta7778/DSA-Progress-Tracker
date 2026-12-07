@@ -22,6 +22,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -46,6 +48,7 @@ class UserRepositoryImpl(
 ) : UserRepository {
 
     private val accountMutationMutex = Mutex()
+    private val _isPasswordRecoveryPending = MutableStateFlow(false)
     private val cloudCoordinator = CloudAccountCoordinator(
         userDao = userDao,
         preferencesDataStore = preferencesDataStore,
@@ -56,6 +59,8 @@ class UserRepositoryImpl(
 
     override val isCloudConfigured: Boolean
         get() = cloudCoordinator.isConfigured
+
+    override val isPasswordRecoveryPending: Flow<Boolean> = _isPasswordRecoveryPending.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeActiveUser(): Flow<UserProfile?> {
@@ -142,15 +147,73 @@ class UserRepositoryImpl(
         Unit
     }
 
-    override suspend fun onCloudAuthCallbackReceived() = withContext(ioDispatcher) {
+    override suspend fun onCloudAuthCallbackReceived(isPasswordRecovery: Boolean) = withContext(ioDispatcher) {
+        if (isPasswordRecovery) {
+            _isPasswordRecoveryPending.value = true
+        }
         accountMutationMutex.withLock {
             runCatching { cloudCoordinator.restoreCloudSessionIfAvailable(ignoreExplicitSignOut = true) }
         }
-        val activeUser = runCatching { getActiveUserOnce() }.getOrNull()
-        if (activeUser?.isCloudLinked == true) {
-            onCloudSessionReady?.invoke()
+        if (!isPasswordRecovery) {
+            val activeUser = runCatching { getActiveUserOnce() }.getOrNull()
+            if (activeUser?.isCloudLinked == true) {
+                onCloudSessionReady?.invoke()
+            }
         }
         Unit
+    }
+
+    override suspend fun requestPasswordReset(email: String): Result<Unit> = withContext(ioDispatcher) {
+        val gateway = supabaseAuthGateway
+            ?: return@withContext Result.failure(AccountException.SupabaseNotConfigured())
+        if (!gateway.isConfigured) {
+            return@withContext Result.failure(AccountException.SupabaseNotConfigured())
+        }
+        val normalized = AccountValidator.normalizeEmail(email)
+        if (AccountValidator.validateEmail(normalized) != null) {
+            return@withContext Result.failure(AccountException.InvalidInput("Please enter a valid email address."))
+        }
+        gateway.sendPasswordResetEmail(normalized)
+    }
+
+    override suspend fun completePasswordRecovery(newPassword: String): Result<Unit> = withContext(ioDispatcher) {
+        val gateway = supabaseAuthGateway
+            ?: return@withContext Result.failure(AccountException.SupabaseNotConfigured())
+        if (!gateway.isConfigured) {
+            return@withContext Result.failure(AccountException.SupabaseNotConfigured())
+        }
+        val passwordError = AccountValidator.validateCloudPassword(newPassword)
+        if (passwordError != null) {
+            return@withContext Result.failure(
+                AccountException.InvalidInput(
+                    when (passwordError) {
+                        PasswordValidationError.EMPTY -> "New password is required."
+                        PasswordValidationError.TOO_SHORT -> "Password must be at least 6 characters."
+                        PasswordValidationError.TOO_LONG -> "Password must be 64 characters or fewer."
+                        PasswordValidationError.HAS_EDGE_WHITESPACE -> "Password cannot start or end with spaces."
+                    },
+                ),
+            )
+        }
+        val result = accountMutationMutex.withLock {
+            val updated = gateway.completePasswordRecovery(newPassword)
+            if (updated.isSuccess) {
+                _isPasswordRecoveryPending.value = false
+                runCatching { cloudCoordinator.restoreCloudSessionIfAvailable(ignoreExplicitSignOut = true) }
+            }
+            updated
+        }
+        if (result.isSuccess) {
+            val activeUser = runCatching { getActiveUserOnce() }.getOrNull()
+            if (activeUser?.isCloudLinked == true) {
+                onCloudSessionReady?.invoke()
+            }
+        }
+        result
+    }
+
+    override suspend fun cancelPasswordRecovery() {
+        _isPasswordRecoveryPending.value = false
     }
 
     override suspend fun registerCloudUser(

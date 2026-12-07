@@ -63,9 +63,23 @@ fun DsaTrackerNavHost(
         ScreenRoutes.isRoadmapRoute(currentRoute)
     val accessRevokedNotice by appContainer.userRepository.accessRevokedNotice
         .collectAsStateWithLifecycle(initialValue = null)
+    val isPasswordRecoveryPending by appContainer.userRepository.isPasswordRecoveryPending
+        .collectAsStateWithLifecycle(initialValue = false)
 
     LaunchedEffect(accessRevokedNotice, showMainChrome) {
         if (showMainChrome && !accessRevokedNotice.isNullOrBlank()) {
+            navController.navigate(ScreenRoutes.ROUTE_ACCOUNT_CREATION) {
+                popUpTo(navController.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    LaunchedEffect(isPasswordRecoveryPending, currentRoute) {
+        if (isPasswordRecoveryPending &&
+            currentRoute != null &&
+            currentRoute != ScreenRoutes.ROUTE_ACCOUNT_CREATION
+        ) {
             navController.navigate(ScreenRoutes.ROUTE_ACCOUNT_CREATION) {
                 popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
@@ -190,6 +204,8 @@ fun DsaTrackerNavHost(
                                 userRepository = appContainer.userRepository,
                                 progressRepository = appContainer.progressRepository,
                                 syncRepository = appContainer.syncRepository,
+                                preferencesRepository = appContainer.preferencesRepository,
+                                appUpdateChecker = appContainer.appUpdateChecker,
                             ),
                         )
                         DashboardScreen(viewModel = viewModel)
@@ -351,6 +367,7 @@ fun DsaTrackerNavHost(
                                 preferencesRepository = appContainer.preferencesRepository,
                                 syncRepository = appContainer.syncRepository,
                                 backupRepository = appContainer.backupRepository,
+                                appUpdateChecker = appContainer.appUpdateChecker,
                             ),
                         )
                         ProfileScreen(

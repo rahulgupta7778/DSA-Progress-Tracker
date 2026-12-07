@@ -12,7 +12,7 @@ import { BackupPage } from './pages/BackupPage';
 import { ProfilePage } from './pages/ProfilePage';
 
 function AppRoutes() {
-  const { isInitializing, profile } = useApp();
+  const { isInitializing, profile, isPasswordRecoveryMode } = useApp();
 
   if (isInitializing) {
     return (
@@ -28,7 +28,7 @@ function AppRoutes() {
     );
   }
 
-  if (!profile) {
+  if (isPasswordRecoveryMode || !profile) {
     return (
       <Routes>
         <Route path="/auth" element={<AuthPage />} />

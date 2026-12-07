@@ -23,6 +23,8 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,12 +50,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.dsatracker.data.remote.AppReleaseInfo
 import com.example.dsatracker.domain.model.DateFormatting
 import com.example.dsatracker.domain.model.ThemePreference
 import com.example.dsatracker.domain.model.UserProfile
 import com.example.dsatracker.ui.components.DsaCard
 import com.example.dsatracker.ui.components.KeyValueRow
 import com.example.dsatracker.ui.components.StatusPill
+import com.example.dsatracker.ui.components.formatApkSize
 
 @Composable
 internal fun ProfileHeaderSection() {
@@ -511,7 +515,192 @@ internal fun ProfileAppearanceCard(
 }
 
 @Composable
+internal fun ProfileAppUpdatesCard(
+    installedVersion: String,
+    updateState: ProfileAppUpdateState,
+    onCheckForUpdates: () -> Unit,
+    onDownloadRelease: (AppReleaseInfo) -> Unit,
+) {
+    val isChecking = updateState is ProfileAppUpdateState.Checking
+
+    DsaCard(
+        modifier = Modifier.testTag("profile_app_updates_card"),
+        contentPadding = 16.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.SystemUpdate,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = stringResource(R.string.update_profile_card_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.update_profile_installed_version, installedVersion),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (updateState is ProfileAppUpdateState.UpdateAvailable) {
+                StatusPill(
+                    text = updateState.release.versionTag,
+                    isAccent = true,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        when (updateState) {
+            ProfileAppUpdateState.Idle -> {
+                Text(
+                    text = stringResource(R.string.update_profile_idle_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            ProfileAppUpdateState.Checking -> {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Text(
+                        text = stringResource(R.string.update_profile_checking),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            is ProfileAppUpdateState.UpToDate -> {
+                Text(
+                    text = stringResource(R.string.update_profile_up_to_date, updateState.latestVersion),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("profile_update_status_text"),
+                )
+            }
+
+            ProfileAppUpdateState.NoReleaseYet -> {
+                Text(
+                    text = stringResource(R.string.update_profile_no_releases),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("profile_update_status_text"),
+                )
+            }
+
+            is ProfileAppUpdateState.Error -> {
+                Text(
+                    text = updateState.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("profile_update_status_text"),
+                )
+            }
+
+            is ProfileAppUpdateState.UpdateAvailable -> {
+                val sizeLabel = formatApkSize(updateState.release.apkSizeBytes)
+                Text(
+                    text = if (sizeLabel != null) {
+                        stringResource(
+                            R.string.update_profile_available_with_size,
+                            updateState.release.versionTag,
+                            sizeLabel,
+                        )
+                    } else {
+                        stringResource(
+                            R.string.update_profile_available,
+                            updateState.release.versionTag,
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag("profile_update_status_text"),
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = { onDownloadRelease(updateState.release) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("profile_download_update_button"),
+                    shape = MaterialTheme.shapes.small,
+                    elevation = ButtonDefaults.buttonElevation(
+                        defaultElevation = 0.dp,
+                        pressedElevation = 0.dp,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Download,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (updateState.release.apkDownloadUrl != null) {
+                            stringResource(R.string.update_action_download_apk)
+                        } else {
+                            stringResource(R.string.update_action_view_release)
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = onCheckForUpdates,
+            enabled = !isChecking,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("profile_check_updates_button"),
+            shape = MaterialTheme.shapes.small,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Refresh,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (isChecking) {
+                    stringResource(R.string.update_profile_checking_button)
+                } else {
+                    stringResource(R.string.update_profile_check_button)
+                },
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+@Composable
 internal fun ProfileAboutCard(
+    installedVersion: String,
     seededRoadmapVersion: Int,
 ) {
     DsaCard(
@@ -525,7 +714,7 @@ internal fun ProfileAboutCard(
         )
         KeyValueRow(
             label = stringResource(R.string.about_version_label),
-            value = stringResource(R.string.about_version_value),
+            value = installedVersion,
             showDivider = true,
         )
         KeyValueRow(

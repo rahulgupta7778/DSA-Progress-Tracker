@@ -47,6 +47,12 @@ interface SupabaseAuthGateway {
         confirmedDobIso: String,
         newPassword: String,
     ): Result<Unit>
+
+    suspend fun sendPasswordResetEmail(email: String): Result<Unit> =
+        Result.failure(AccountException.SupabaseNotConfigured())
+
+    suspend fun completePasswordRecovery(newPassword: String): Result<Unit> =
+        Result.failure(AccountException.SupabaseNotConfigured())
 }
 
 class SupabaseAuthGatewayImpl(
@@ -398,6 +404,66 @@ class SupabaseAuthGatewayImpl(
             Result.success(Unit)
         } catch (throwable: Throwable) {
             Result.failure(SupabaseErrorMapper.map(throwable))
+        }
+    }
+
+    override suspend fun sendPasswordResetEmail(email: String): Result<Unit> {
+        val client = clientProvider.getClientOrNull()
+            ?: return Result.failure(AccountException.SupabaseNotConfigured())
+
+        return try {
+            client.auth.resetPasswordForEmail(
+                email = email,
+                redirectUrl = SupabaseConfig.AUTH_REDIRECT_URL,
+            )
+            Result.success(Unit)
+        } catch (throwable: Throwable) {
+            val raw = SupabaseErrorMapper.collectErrorText(throwable)
+            // Non-enumerating: do not reveal whether an email exists in Auth.
+            if (raw.contains("user_not_found") || raw.contains("not found")) {
+                return Result.success(Unit)
+            }
+            Result.failure(SupabaseErrorMapper.map(throwable))
+        }
+    }
+
+    override suspend fun completePasswordRecovery(newPassword: String): Result<Unit> {
+        val client = clientProvider.getClientOrNull()
+            ?: return Result.failure(AccountException.SupabaseNotConfigured())
+
+        return try {
+            client.auth.awaitInitialization()
+            val session = client.auth.currentSessionOrNull()
+                ?: return Result.failure(AccountException.UnauthenticatedCloudSession())
+            val userId = session.user?.id
+                ?: return Result.failure(AccountException.UnauthenticatedCloudSession())
+
+            verifyCurrentUserStillAllowed(client)
+
+            client.auth.updateUser {
+                password = newPassword
+            }
+
+            // Touch profiles.updated_at so other logged-in devices re-verify their live session.
+            runCatching {
+                val ownProfile = client.postgrest.from("profiles")
+                    .select { filter { eq("id", userId) } }
+                    .decodeSingleOrNull<SupabaseProfileDto>()
+                if (ownProfile != null) {
+                    client.postgrest.from("profiles").update(
+                        buildJsonObject { put("full_name", ownProfile.fullName) },
+                    ) {
+                        filter { eq("id", userId) }
+                    }
+                }
+            }
+            Result.success(Unit)
+        } catch (throwable: Throwable) {
+            val mapped = SupabaseErrorMapper.map(throwable)
+            if (mapped is AccountException.AccessRevoked) {
+                runCatching { client.auth.signOut() }
+            }
+            Result.failure(mapped)
         }
     }
 

@@ -34,24 +34,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.dsatracker.data.remote.AppReleaseInfo
+import com.example.dsatracker.domain.model.ActivityConsistencySummary
 import com.example.dsatracker.domain.model.DashboardSummary
 import com.example.dsatracker.domain.model.PlatformProgressItem
 import com.example.dsatracker.domain.model.ProgressPercentageFormatter
 import com.example.dsatracker.domain.model.SyncStatus
 import com.example.dsatracker.domain.model.SyncStatusSnapshot
 import com.example.dsatracker.domain.model.UserProfile
+import com.example.dsatracker.ui.components.ActivityHeatmapCard
+import com.example.dsatracker.ui.components.AppUpdateBanner
 import com.example.dsatracker.ui.components.DsaCard
 import com.example.dsatracker.ui.components.KeyValueRow
 import com.example.dsatracker.ui.components.SectionHeader
 import com.example.dsatracker.ui.components.StatusPill
 import com.example.dsatracker.ui.components.SyncStatusBadge
 import com.example.dsatracker.ui.components.SyncStatusCard
+import com.example.dsatracker.ui.components.openTrustedReleaseUrl
 import com.example.dsatracker.ui.screens.progress.PlatformProgressCard
 import com.example.dsatracker.ui.theme.MetricNumberStyle
 
@@ -93,11 +99,19 @@ fun DashboardScreen(
             }
 
             is DashboardUiState.Content -> {
+                val context = LocalContext.current
                 DashboardContent(
                     user = state.user,
                     summary = state.summary,
                     platformProgress = state.platformProgress,
+                    activityConsistency = state.activityConsistency,
                     syncStatus = state.syncStatus,
+                    installedVersion = state.installedVersion,
+                    availableUpdate = state.availableUpdate,
+                    onDownloadUpdate = { release ->
+                        openTrustedReleaseUrl(context, release.primaryOpenUrl)
+                    },
+                    onDismissUpdate = viewModel::dismissAvailableUpdate,
                     onSyncNow = viewModel::triggerManualSync,
                     onReapplySupersededEdits = viewModel::reapplySupersededOfflineEdits,
                     onDiscardSupersededEdits = viewModel::discardSupersededOfflineEdits,
@@ -112,7 +126,12 @@ private fun DashboardContent(
     user: UserProfile,
     summary: DashboardSummary,
     platformProgress: List<PlatformProgressItem>,
+    activityConsistency: ActivityConsistencySummary,
     syncStatus: SyncStatusSnapshot,
+    installedVersion: String,
+    availableUpdate: AppReleaseInfo?,
+    onDownloadUpdate: (AppReleaseInfo) -> Unit,
+    onDismissUpdate: (String) -> Unit,
     onSyncNow: () -> Unit,
     onReapplySupersededEdits: () -> Unit,
     onDiscardSupersededEdits: () -> Unit,
@@ -161,6 +180,17 @@ private fun DashboardContent(
                         isAccent = true,
                     )
                 }
+            }
+        }
+
+        if (availableUpdate != null) {
+            item(key = "app_update_banner") {
+                AppUpdateBanner(
+                    installedVersion = installedVersion,
+                    release = availableUpdate,
+                    onDownloadClick = { onDownloadUpdate(availableUpdate) },
+                    onDismiss = { onDismissUpdate(availableUpdate.versionTag) },
+                )
             }
         }
 
@@ -314,6 +344,12 @@ private fun DashboardContent(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
+            }
+        }
+
+        if (isInitialized) {
+            item(key = "dashboard_activity_heatmap") {
+                ActivityHeatmapCard(summary = activityConsistency)
             }
         }
 

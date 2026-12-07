@@ -63,6 +63,21 @@ data class AccountCreationUiState(
     val submissionErrorDetail: String? = null,
     val infoMessage: String? = null,
     val isAuthenticated: Boolean = false,
+    // Forgot password request flow
+    val isForgotPasswordMode: Boolean = false,
+    val resetEmail: String = "",
+    val resetEmailError: EmailValidationError? = null,
+    val isSendingResetEmail: Boolean = false,
+    val resetErrorMessage: String? = null,
+    val resetConfirmationMessage: String? = null,
+    // Password recovery completion flow (after tapping email reset deep link)
+    val isPasswordRecoveryMode: Boolean = false,
+    val recoveryNewPassword: String = "",
+    val recoveryConfirmPassword: String = "",
+    val recoveryPasswordError: PasswordValidationError? = null,
+    val recoveryConfirmMismatch: Boolean = false,
+    val isUpdatingRecoveryPassword: Boolean = false,
+    val recoveryErrorMessage: String? = null,
 )
 
 class AccountCreationViewModel(
@@ -80,8 +95,41 @@ class AccountCreationViewModel(
 
     init {
         detectExistingLocalProfiles()
+        observePasswordRecoveryPending()
         observeDeepLinkAuthentication()
         observeAccessRevokedNotice()
+    }
+
+    private fun observePasswordRecoveryPending() {
+        viewModelScope.launch {
+            userRepository.isPasswordRecoveryPending.collect { pending ->
+                _uiState.update { state ->
+                    if (pending) {
+                        state.copy(
+                            isPasswordRecoveryMode = true,
+                            isForgotPasswordMode = false,
+                            isAuthenticated = false,
+                            recoveryNewPassword = "",
+                            recoveryConfirmPassword = "",
+                            recoveryPasswordError = null,
+                            recoveryConfirmMismatch = false,
+                            recoveryErrorMessage = null,
+                        )
+                    } else if (state.isPasswordRecoveryMode) {
+                        state.copy(
+                            isPasswordRecoveryMode = false,
+                            recoveryNewPassword = "",
+                            recoveryConfirmPassword = "",
+                            recoveryPasswordError = null,
+                            recoveryConfirmMismatch = false,
+                            recoveryErrorMessage = null,
+                        )
+                    } else {
+                        state
+                    }
+                }
+            }
+        }
     }
 
     private fun observeAccessRevokedNotice() {
@@ -107,7 +155,12 @@ class AccountCreationViewModel(
     private fun observeDeepLinkAuthentication() {
         viewModelScope.launch {
             userRepository.observeActiveUser().collect { activeUser ->
-                if (activeUser != null && activeUser.isCloudLinked && !_uiState.value.isAuthenticated) {
+                val current = _uiState.value
+                if (activeUser != null &&
+                    activeUser.isCloudLinked &&
+                    !current.isAuthenticated &&
+                    !current.isPasswordRecoveryMode
+                ) {
                     _uiState.update { state ->
                         state.copy(
                             password = "",
@@ -251,6 +304,206 @@ class AccountCreationViewModel(
                 submissionError = null,
                 submissionErrorDetail = null,
             )
+        }
+    }
+
+    fun openForgotPassword() {
+        if (_uiState.value.isSubmitting) return
+        clearPersistedRevokedNoticeIfNeeded()
+        _uiState.update { state ->
+            state.copy(
+                isForgotPasswordMode = true,
+                resetEmail = state.email.trim(),
+                resetEmailError = null,
+                resetErrorMessage = null,
+                resetConfirmationMessage = null,
+                submissionError = null,
+                submissionErrorDetail = null,
+            )
+        }
+    }
+
+    fun closeForgotPassword() {
+        if (_uiState.value.isSendingResetEmail) return
+        _uiState.update { state ->
+            state.copy(
+                isForgotPasswordMode = false,
+                resetEmailError = null,
+                resetErrorMessage = null,
+                resetConfirmationMessage = null,
+            )
+        }
+    }
+
+    fun onResetEmailChanged(value: String) {
+        _uiState.update { state ->
+            state.copy(
+                resetEmail = value,
+                resetEmailError = null,
+                resetErrorMessage = null,
+                resetConfirmationMessage = null,
+            )
+        }
+    }
+
+    fun submitPasswordResetRequest() {
+        val current = _uiState.value
+        if (current.isSendingResetEmail) return
+
+        val normalizedEmail = AccountValidator.normalizeEmail(current.resetEmail)
+        val validationError = AccountValidator.validateEmail(normalizedEmail)
+        if (validationError != null) {
+            _uiState.update {
+                it.copy(
+                    resetEmailError = validationError,
+                    resetErrorMessage = null,
+                    resetConfirmationMessage = null,
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isSendingResetEmail = true,
+                    resetEmailError = null,
+                    resetErrorMessage = null,
+                    resetConfirmationMessage = null,
+                )
+            }
+            val result = userRepository.requestPasswordReset(normalizedEmail)
+            result.fold(
+                onSuccess = {
+                    _uiState.update {
+                        it.copy(
+                            resetEmail = normalizedEmail,
+                            email = normalizedEmail,
+                            isSendingResetEmail = false,
+                            resetErrorMessage = null,
+                            resetConfirmationMessage =
+                                "If an approved account exists for that email, a password reset link has been sent. Open the link on this device to choose a new password.",
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            isSendingResetEmail = false,
+                            resetErrorMessage = extractSafeErrorDetail(error)
+                                ?: "Unable to send password reset email right now. Please try again.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun onRecoveryNewPasswordChanged(value: String) {
+        _uiState.update { state ->
+            state.copy(
+                recoveryNewPassword = value,
+                recoveryPasswordError = null,
+                recoveryConfirmMismatch = false,
+                recoveryErrorMessage = null,
+            )
+        }
+    }
+
+    fun onRecoveryConfirmPasswordChanged(value: String) {
+        _uiState.update { state ->
+            state.copy(
+                recoveryConfirmPassword = value,
+                recoveryConfirmMismatch = false,
+                recoveryErrorMessage = null,
+            )
+        }
+    }
+
+    fun submitPasswordRecovery() {
+        val current = _uiState.value
+        if (current.isUpdatingRecoveryPassword) return
+
+        val validationError = AccountValidator.validateCloudPassword(current.recoveryNewPassword)
+        if (validationError != null) {
+            _uiState.update {
+                it.copy(
+                    recoveryPasswordError = validationError,
+                    recoveryConfirmMismatch = false,
+                    recoveryErrorMessage = null,
+                )
+            }
+            return
+        }
+
+        if (current.recoveryNewPassword != current.recoveryConfirmPassword) {
+            _uiState.update {
+                it.copy(
+                    recoveryConfirmMismatch = true,
+                    recoveryErrorMessage = null,
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isUpdatingRecoveryPassword = true,
+                    recoveryPasswordError = null,
+                    recoveryConfirmMismatch = false,
+                    recoveryErrorMessage = null,
+                )
+            }
+            val result = userRepository.completePasswordRecovery(current.recoveryNewPassword)
+            result.fold(
+                onSuccess = {
+                    val activeUser = runCatching { userRepository.getActiveUserOnce() }.getOrNull()
+                    _uiState.update {
+                        it.copy(
+                            isPasswordRecoveryMode = false,
+                            recoveryNewPassword = "",
+                            recoveryConfirmPassword = "",
+                            isUpdatingRecoveryPassword = false,
+                            recoveryErrorMessage = null,
+                            mode = AuthMode.LOGIN,
+                            infoMessage = if (activeUser?.isCloudLinked == true) {
+                                null
+                            } else {
+                                "Your password has been updated. Sign in with your new password."
+                            },
+                            isAuthenticated = activeUser?.isCloudLinked == true,
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            isUpdatingRecoveryPassword = false,
+                            recoveryErrorMessage = extractSafeErrorDetail(error)
+                                ?: "Unable to update password. Please request a fresh reset link and try again.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun cancelPasswordRecovery() {
+        if (_uiState.value.isUpdatingRecoveryPassword) return
+        viewModelScope.launch {
+            userRepository.cancelPasswordRecovery()
+            _uiState.update {
+                it.copy(
+                    isPasswordRecoveryMode = false,
+                    recoveryNewPassword = "",
+                    recoveryConfirmPassword = "",
+                    recoveryPasswordError = null,
+                    recoveryConfirmMismatch = false,
+                    recoveryErrorMessage = null,
+                    mode = AuthMode.LOGIN,
+                )
+            }
         }
     }
 

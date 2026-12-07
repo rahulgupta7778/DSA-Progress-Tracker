@@ -47,6 +47,10 @@ class AppPreferencesDataStore(
         prefs[KEY_ACCESS_REVOKED_NOTICE]
     }
 
+    val dismissedUpdateVersion: Flow<String?> = dataStore.data.map { prefs ->
+        prefs[KEY_DISMISSED_UPDATE_VERSION]
+    }
+
     suspend fun setThemePreference(preference: ThemePreference) {
         dataStore.edit { prefs ->
             prefs[KEY_THEME_PREFERENCE] = preference.storageKey
@@ -74,6 +78,16 @@ class AppPreferencesDataStore(
                 prefs.remove(KEY_ACCESS_REVOKED_NOTICE)
             } else {
                 prefs[KEY_ACCESS_REVOKED_NOTICE] = message
+            }
+        }
+    }
+
+    suspend fun setDismissedUpdateVersion(version: String?) {
+        dataStore.edit { prefs ->
+            if (version.isNullOrBlank()) {
+                prefs.remove(KEY_DISMISSED_UPDATE_VERSION)
+            } else {
+                prefs[KEY_DISMISSED_UPDATE_VERSION] = version.trim()
             }
         }
     }
@@ -210,6 +224,7 @@ class AppPreferencesDataStore(
         val KEY_PENDING_PROFILE_USERNAME = stringPreferencesKey("pending_profile_username")
         val KEY_PENDING_PROFILE_UPDATED_AT = longPreferencesKey("pending_profile_updated_at")
         val KEY_ACCESS_REVOKED_NOTICE = stringPreferencesKey("access_revoked_notice")
+        val KEY_DISMISSED_UPDATE_VERSION = stringPreferencesKey("dismissed_update_version")
 
         fun reconciledReplaceVersionKey(userId: Long) =
             longPreferencesKey("reconciled_replace_version_$userId")

@@ -48,7 +48,22 @@ jobs:
           if [[ "$TAG" != v* ]]; then
             TAG="v${TAG}"
           fi
+          VERSION_NAME="${TAG#v}"
+          CORE_VERSION="${VERSION_NAME%%-*}"
+          CORE_VERSION="${CORE_VERSION%%+*}"
+          IFS='.' read -r V_MAJOR V_MINOR V_PATCH <<< "$CORE_VERSION"
+          if [[ "${V_MAJOR:-}" =~ ^[0-9]+$ ]] && [[ "${V_MINOR:-0}" =~ ^[0-9]+$ ]] && [[ "${V_PATCH:-0}" =~ ^[0-9]+$ ]]; then
+            VERSION_CODE=$(( 10#${V_MAJOR} * 10000 + 10#${V_MINOR:-0} * 100 + 10#${V_PATCH:-0} ))
+            if [ "$VERSION_CODE" -lt 1 ]; then
+              VERSION_CODE=1
+            fi
+          else
+            VERSION_CODE=$(( ${GITHUB_RUN_NUMBER:-1} + 100 ))
+          fi
+          echo "Release tag=${TAG}, versionName=${VERSION_NAME}, versionCode=${VERSION_CODE}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
           {
             echo "notes<<EOF"
             echo "${NOTES}"
@@ -151,6 +166,8 @@ jobs:
 
       - name: Build Android APK
         env:
+          APP_VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          APP_VERSION_CODE: ${{ steps.meta.outputs.version_code }}
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}

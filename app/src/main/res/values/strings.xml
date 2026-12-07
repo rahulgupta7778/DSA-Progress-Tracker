@@ -421,4 +421,57 @@
     <string name="sync_superseded_body">Cloud progress was replaced on another device while you had %1$d offline edit(s). They were paused safely so replaced progress was not overwritten.</string>
     <string name="sync_superseded_action_reapply">Re-apply &amp; Sync</string>
     <string name="sync_superseded_action_discard">Discard</string>
+
+    <!-- Daily Activity Heatmap & Consistency Tracker -->
+    <string name="activity_heatmap_title">Daily Activity &amp; Consistency</string>
+    <string name="activity_heatmap_subtitle_active">%1$d solved across %2$d active days in the last %3$d weeks</string>
+    <string name="activity_heatmap_subtitle_empty">Your real daily activity will appear here once you mark problems Done.</string>
+    <string name="activity_heatmap_empty_body">No activity recorded yet. Mark any problem as Done in the Roadmap to start your streak and populate the daily heatmap.</string>
+    <string name="activity_metric_current_streak">Current Streak</string>
+    <string name="activity_metric_longest_streak">Longest Streak</string>
+    <string name="activity_metric_last_7_days">Last 7 Days</string>
+    <string name="activity_metric_active_days">Active Days</string>
+    <string name="activity_metric_solved_today">%1$d solved today</string>
+    <string name="activity_metric_none_today">None today yet</string>
+    <string name="activity_metric_best_day">Best day: %1$d solved</string>
+    <string name="activity_metric_no_peak">No record yet</string>
+    <string name="activity_metric_done_problems">Done problems</string>
+    <string name="activity_metric_all_time">All-time</string>
+    <string name="activity_legend_less">Less</string>
+    <string name="activity_legend_more">More</string>
+    <string name="activity_heatmap_tap_hint">Tap any day square to inspect your exact solving count.</string>
+    <string name="activity_heatmap_selected_single">%1$s · 1 problem marked Done</string>
+    <string name="activity_heatmap_selected_plural">%1$s · %2$d problems marked Done</string>
+
+    <!-- In-App Update Checker -->
+    <string name="profile_section_updates">App Updates</string>
+    <string name="update_banner_title">Update available · %1$s</string>
+    <string name="update_action_download_apk">Download APK</string>
+    <string name="update_action_view_release">Open Release Page</string>
+    <string name="cd_dismiss_update_banner">Dismiss update notice</string>
+    <string name="update_profile_card_title">Android Releases</string>
+    <string name="update_profile_installed_version">Installed version: v%1$s</string>
+    <string name="update_profile_idle_body">Check GitHub Releases to see if a newer Android APK build is available.</string>
+    <string name="update_profile_checking">Checking GitHub Releases…</string>
+    <string name="update_profile_up_to_date">You are up to date (latest release %1$s).</string>
+    <string name="update_profile_no_releases">No published releases found yet.</string>
+    <string name="update_profile_available">New release %1$s is ready to download.</string>
+    <string name="update_profile_available_with_size">New release %1$s (%2$s) is ready to download.</string>
+    <string name="update_profile_check_button">Check for Updates</string>
+    <string name="update_profile_checking_button">Checking…</string>
+
+    <!-- Forgot Password & Recovery -->
+    <string name="action_forgot_password">Forgot password?</string>
+    <string name="forgot_password_eyebrow">PASSWORD RESET</string>
+    <string name="forgot_password_title">Reset your password</string>
+    <string name="forgot_password_subtitle">Enter your registered email address and we will send a password reset link if an approved account exists.</string>
+    <string name="helper_forgot_password_email">Open the link on this device to choose a new password.</string>
+    <string name="btn_send_reset_link">Send Reset Link</string>
+    <string name="btn_sending_reset_link">Sending Reset Link…</string>
+    <string name="action_back_to_sign_in">Back to Sign In</string>
+    <string name="recovery_eyebrow">ACCOUNT RECOVERY</string>
+    <string name="recovery_title">Set a new password</string>
+    <string name="recovery_subtitle">Choose a new password for your DSA Tracker cloud account.</string>
+    <string name="btn_update_password">Update Password</string>
+    <string name="btn_updating_password">Updating Password…</string>
 </resources>

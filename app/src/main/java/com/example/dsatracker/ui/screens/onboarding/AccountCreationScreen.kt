@@ -140,6 +140,8 @@ fun AccountCreationScreen(
             Text(
                 text = stringResource(
                     when {
+                        uiState.isPasswordRecoveryMode -> R.string.recovery_eyebrow
+                        uiState.isForgotPasswordMode -> R.string.forgot_password_eyebrow
                         isCloudMode && isRegisterMode -> R.string.cloud_register_eyebrow
                         isCloudMode -> R.string.cloud_login_eyebrow
                         isRegisterMode -> R.string.onboarding_eyebrow
@@ -153,6 +155,8 @@ fun AccountCreationScreen(
             Text(
                 text = stringResource(
                     when {
+                        uiState.isPasswordRecoveryMode -> R.string.recovery_title
+                        uiState.isForgotPasswordMode -> R.string.forgot_password_title
                         isCloudMode && isRegisterMode -> R.string.cloud_register_title
                         isCloudMode -> R.string.cloud_login_title
                         isRegisterMode -> R.string.onboarding_title
@@ -166,6 +170,8 @@ fun AccountCreationScreen(
             Text(
                 text = stringResource(
                     when {
+                        uiState.isPasswordRecoveryMode -> R.string.recovery_subtitle
+                        uiState.isForgotPasswordMode -> R.string.forgot_password_subtitle
                         isCloudMode && isRegisterMode -> R.string.cloud_register_subtitle
                         isCloudMode -> R.string.cloud_login_subtitle
                         isRegisterMode -> R.string.onboarding_subtitle
@@ -178,6 +184,37 @@ fun AccountCreationScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            if (uiState.isPasswordRecoveryMode) {
+                PasswordRecoveryCard(
+                    newPassword = uiState.recoveryNewPassword,
+                    confirmPassword = uiState.recoveryConfirmPassword,
+                    passwordError = uiState.recoveryPasswordError,
+                    confirmMismatch = uiState.recoveryConfirmMismatch,
+                    errorMessage = uiState.recoveryErrorMessage,
+                    isUpdating = uiState.isUpdatingRecoveryPassword,
+                    onNewPasswordChange = viewModel::onRecoveryNewPasswordChanged,
+                    onConfirmPasswordChange = viewModel::onRecoveryConfirmPasswordChanged,
+                    onSubmit = {
+                        focusManager.clearFocus()
+                        viewModel.submitPasswordRecovery()
+                    },
+                    onCancel = viewModel::cancelPasswordRecovery,
+                )
+            } else if (uiState.isForgotPasswordMode) {
+                ForgotPasswordCard(
+                    email = uiState.resetEmail,
+                    emailError = uiState.resetEmailError,
+                    errorMessage = uiState.resetErrorMessage,
+                    confirmationMessage = uiState.resetConfirmationMessage,
+                    isSending = uiState.isSendingResetEmail,
+                    onEmailChange = viewModel::onResetEmailChanged,
+                    onSubmit = {
+                        focusManager.clearFocus()
+                        viewModel.submitPasswordResetRequest()
+                    },
+                    onBackToSignIn = viewModel::closeForgotPassword,
+                )
+            } else {
             // Create Account vs Sign In switcher (Supabase Cloud only — invite-only allowlist)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -334,6 +371,25 @@ fun AccountCreationScreen(
                     )
                     if (isRegisterMode) {
                         Spacer(modifier = Modifier.height(12.dp))
+                    } else if (isCloudMode) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    viewModel.openForgotPassword()
+                                },
+                                enabled = !uiState.isSubmitting,
+                                modifier = Modifier.testTag("forgot_password_button"),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.action_forgot_password),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -445,6 +501,7 @@ fun AccountCreationScreen(
                     }
                 }
             }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -472,6 +529,311 @@ fun AccountCreationScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ForgotPasswordCard(
+    email: String,
+    emailError: EmailValidationError?,
+    errorMessage: String?,
+    confirmationMessage: String?,
+    isSending: Boolean,
+    onEmailChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onBackToSignIn: () -> Unit,
+) {
+    val errorText = when (emailError) {
+        EmailValidationError.EMPTY -> stringResource(R.string.error_email_empty)
+        EmailValidationError.INVALID -> stringResource(R.string.error_email_invalid)
+        null -> null
+    }
+
+    DsaCard(
+        modifier = Modifier.testTag("forgot_password_card"),
+        contentPadding = 20.dp,
+    ) {
+        if (!confirmationMessage.isNullOrBlank()) {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("forgot_password_confirmation_banner"),
+            ) {
+                Text(
+                    text = confirmationMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+        }
+
+        Text(
+            text = stringResource(R.string.label_email),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = email,
+            onValueChange = onEmailChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("forgot_password_email_input"),
+            placeholder = { Text(stringResource(R.string.placeholder_email)) },
+            leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(20.dp)) },
+            singleLine = true,
+            isError = errorText != null,
+            supportingText = {
+                Text(
+                    text = errorText ?: stringResource(R.string.helper_forgot_password_email),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+            shape = MaterialTheme.shapes.medium,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Email,
+                capitalization = KeyboardCapitalization.None,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+            ),
+        )
+
+        if (!errorMessage.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = errorMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("forgot_password_error"),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = onSubmit,
+            enabled = !isSending,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 50.dp)
+                .testTag("send_reset_link_button"),
+            shape = MaterialTheme.shapes.medium,
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 0.dp,
+                pressedElevation = 0.dp,
+            ),
+        ) {
+            if (isSending) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = stringResource(R.string.btn_sending_reset_link),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.btn_send_reset_link),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        TextButton(
+            onClick = onBackToSignIn,
+            enabled = !isSending,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("back_to_sign_in_button"),
+        ) {
+            Text(
+                text = stringResource(R.string.action_back_to_sign_in),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PasswordRecoveryCard(
+    newPassword: String,
+    confirmPassword: String,
+    passwordError: PasswordValidationError?,
+    confirmMismatch: Boolean,
+    errorMessage: String?,
+    isUpdating: Boolean,
+    onNewPasswordChange: (String) -> Unit,
+    onConfirmPasswordChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    var showPasswords by remember { mutableStateOf(false) }
+    val newPasswordErrorText = when (passwordError) {
+        PasswordValidationError.EMPTY -> stringResource(R.string.error_password_empty)
+        PasswordValidationError.TOO_SHORT -> stringResource(R.string.error_cloud_password_short)
+        PasswordValidationError.TOO_LONG -> stringResource(R.string.error_password_long)
+        PasswordValidationError.HAS_EDGE_WHITESPACE -> stringResource(R.string.error_password_edge_whitespace)
+        null -> null
+    }
+    val confirmErrorText = if (confirmMismatch) stringResource(R.string.error_password_mismatch) else null
+
+    DsaCard(
+        modifier = Modifier.testTag("password_recovery_card"),
+        contentPadding = 20.dp,
+    ) {
+        Text(
+            text = stringResource(R.string.label_new_password),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = newPassword,
+            onValueChange = onNewPasswordChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("recovery_new_password_input"),
+            placeholder = { Text(stringResource(R.string.placeholder_password)) },
+            leadingIcon = { Icon(Icons.Outlined.Key, contentDescription = null, modifier = Modifier.size(20.dp)) },
+            trailingIcon = {
+                IconButton(onClick = { showPasswords = !showPasswords }) {
+                    Icon(
+                        imageVector = if (showPasswords) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = stringResource(
+                            if (showPasswords) R.string.cd_hide_password else R.string.cd_show_password,
+                        ),
+                    )
+                }
+            },
+            visualTransformation = if (showPasswords) VisualTransformation.None else PasswordVisualTransformation(),
+            singleLine = true,
+            isError = newPasswordErrorText != null,
+            supportingText = {
+                Text(
+                    text = newPasswordErrorText ?: stringResource(R.string.helper_password_cloud_register),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+            shape = MaterialTheme.shapes.medium,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Next,
+            ),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+            ),
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = stringResource(R.string.label_confirm_password),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = confirmPassword,
+            onValueChange = onConfirmPasswordChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("recovery_confirm_password_input"),
+            placeholder = { Text(stringResource(R.string.placeholder_password)) },
+            leadingIcon = { Icon(Icons.Outlined.Key, contentDescription = null, modifier = Modifier.size(20.dp)) },
+            visualTransformation = if (showPasswords) VisualTransformation.None else PasswordVisualTransformation(),
+            singleLine = true,
+            isError = confirmErrorText != null,
+            supportingText = {
+                if (confirmErrorText != null) {
+                    Text(text = confirmErrorText, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            shape = MaterialTheme.shapes.medium,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+            ),
+        )
+
+        if (!errorMessage.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = errorMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("recovery_error"),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = onSubmit,
+            enabled = !isUpdating,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 50.dp)
+                .testTag("recovery_update_password_button"),
+            shape = MaterialTheme.shapes.medium,
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 0.dp,
+                pressedElevation = 0.dp,
+            ),
+        ) {
+            if (isUpdating) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = stringResource(R.string.btn_updating_password),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.btn_update_password),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        TextButton(
+            onClick = onCancel,
+            enabled = !isUpdating,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("recovery_cancel_button"),
+        ) {
+            Text(
+                text = stringResource(R.string.action_cancel),
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
 }

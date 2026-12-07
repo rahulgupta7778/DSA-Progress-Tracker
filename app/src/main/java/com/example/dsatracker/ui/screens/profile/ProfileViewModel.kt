@@ -3,6 +3,10 @@ package com.example.dsatracker.ui.screens.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
+import com.example.dsatracker.data.remote.AppReleaseInfo
+import com.example.dsatracker.data.remote.AppUpdateCheckResult
+import com.example.dsatracker.data.remote.AppUpdateChecker
 import com.example.dsatracker.domain.model.BackupRestoreOutcome
 import com.example.dsatracker.domain.model.BackupRestorePreview
 import com.example.dsatracker.domain.model.BackupSyncSnapshotState
@@ -95,6 +99,15 @@ data class BackupStatusBanner(
     val isWarning: Boolean = false,
 )
 
+sealed interface ProfileAppUpdateState {
+    data object Idle : ProfileAppUpdateState
+    data object Checking : ProfileAppUpdateState
+    data class UpdateAvailable(val release: AppReleaseInfo) : ProfileAppUpdateState
+    data class UpToDate(val latestVersion: String) : ProfileAppUpdateState
+    data object NoReleaseYet : ProfileAppUpdateState
+    data class Error(val message: String) : ProfileAppUpdateState
+}
+
 private data class ProfileInteractionState(
     val editingField: EditProfileField? = null,
     val draft: String = "",
@@ -130,6 +143,7 @@ private data class ProfileInteractionState(
     val pendingRestoreModeConfirmation: RestoreMode? = null,
     val isRestoringBackup: Boolean = false,
     val backupStatusBanner: BackupStatusBanner? = null,
+    val appUpdateState: ProfileAppUpdateState = ProfileAppUpdateState.Idle,
 )
 
 data class ProfileUiState(
@@ -171,6 +185,8 @@ data class ProfileUiState(
     val pendingRestoreModeConfirmation: RestoreMode? = null,
     val isRestoringBackup: Boolean = false,
     val backupStatusBanner: BackupStatusBanner? = null,
+    val installedVersion: String = BuildConfig.VERSION_NAME,
+    val appUpdateState: ProfileAppUpdateState = ProfileAppUpdateState.Idle,
 )
 
 class ProfileViewModel(
@@ -178,7 +194,10 @@ class ProfileViewModel(
     private val preferencesRepository: PreferencesRepository,
     private val syncRepository: SyncRepository? = null,
     private val backupRepository: BackupRepository? = null,
+    private val appUpdateChecker: AppUpdateChecker? = null,
 ) : ViewModel() {
+
+    private val installedVersion: String = appUpdateChecker?.installedVersion ?: BuildConfig.VERSION_NAME
 
     private val interactionState = MutableStateFlow(ProfileInteractionState())
     private val syncStatusFlow = syncRepository?.observeSyncStatus() ?: flowOf(SyncStatusSnapshot())
@@ -229,14 +248,43 @@ class ProfileViewModel(
             pendingRestoreModeConfirmation = interaction.pendingRestoreModeConfirmation,
             isRestoringBackup = interaction.isRestoringBackup,
             backupStatusBanner = interaction.backupStatusBanner,
+            installedVersion = installedVersion,
+            appUpdateState = interaction.appUpdateState,
         )
     }.catch {
-        emit(ProfileUiState(isCloudConfigured = userRepository.isCloudConfigured))
+        emit(
+            ProfileUiState(
+                isCloudConfigured = userRepository.isCloudConfigured,
+                installedVersion = installedVersion,
+            ),
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = ProfileUiState(isCloudConfigured = userRepository.isCloudConfigured),
+        initialValue = ProfileUiState(
+            isCloudConfigured = userRepository.isCloudConfigured,
+            installedVersion = installedVersion,
+        ),
     )
+
+    fun checkForAppUpdates() {
+        val checker = appUpdateChecker ?: return
+        if (interactionState.value.appUpdateState is ProfileAppUpdateState.Checking) return
+        viewModelScope.launch {
+            interactionState.update { it.copy(appUpdateState = ProfileAppUpdateState.Checking) }
+            val nextState = when (val result = checker.checkForUpdates()) {
+                is AppUpdateCheckResult.UpdateAvailable ->
+                    ProfileAppUpdateState.UpdateAvailable(result.release)
+                is AppUpdateCheckResult.UpToDate ->
+                    ProfileAppUpdateState.UpToDate(result.latestVersion)
+                is AppUpdateCheckResult.NoReleaseYet ->
+                    ProfileAppUpdateState.NoReleaseYet
+                is AppUpdateCheckResult.Error ->
+                    ProfileAppUpdateState.Error(result.message)
+            }
+            interactionState.update { it.copy(appUpdateState = nextState) }
+        }
+    }
 
     fun triggerManualSync() {
         viewModelScope.launch {
@@ -1028,6 +1076,7 @@ class ProfileViewModel(
             preferencesRepository: PreferencesRepository,
             syncRepository: SyncRepository? = null,
             backupRepository: BackupRepository? = null,
+            appUpdateChecker: AppUpdateChecker? = null,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -1036,6 +1085,7 @@ class ProfileViewModel(
                     preferencesRepository = preferencesRepository,
                     syncRepository = syncRepository,
                     backupRepository = backupRepository,
+                    appUpdateChecker = appUpdateChecker,
                 ) as T
             }
         }

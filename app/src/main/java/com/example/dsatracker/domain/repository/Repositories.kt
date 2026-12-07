@@ -17,9 +17,16 @@ interface UserRepository {
     suspend fun hasAnyLocalUsers(): Boolean
     suspend fun hasAnyUnlinkedLocalUsers(): Boolean
     suspend fun restoreCloudSessionIfAvailable()
-    suspend fun onCloudAuthCallbackReceived() {
+    suspend fun onCloudAuthCallbackReceived(isPasswordRecovery: Boolean = false) {
         restoreCloudSessionIfAvailable()
     }
+    val isPasswordRecoveryPending: Flow<Boolean>
+        get() = kotlinx.coroutines.flow.flowOf(false)
+    suspend fun requestPasswordReset(email: String): Result<Unit> =
+        Result.failure(com.example.dsatracker.domain.validation.AccountException.SupabaseNotConfigured())
+    suspend fun completePasswordRecovery(newPassword: String): Result<Unit> =
+        Result.failure(com.example.dsatracker.domain.validation.AccountException.SupabaseNotConfigured())
+    suspend fun cancelPasswordRecovery() {}
     suspend fun registerCloudUser(
         name: String,
         username: String,
@@ -106,7 +113,10 @@ interface ProgressRepository {
 interface PreferencesRepository {
     val themePreference: Flow<ThemePreference>
     val seededRoadmapVersion: Flow<Int>
+    val dismissedUpdateVersion: Flow<String?>
+        get() = kotlinx.coroutines.flow.flowOf(null)
     suspend fun updateThemePreference(preference: ThemePreference)
+    suspend fun setDismissedUpdateVersion(version: String?) {}
 }
 
 interface SyncRepository {

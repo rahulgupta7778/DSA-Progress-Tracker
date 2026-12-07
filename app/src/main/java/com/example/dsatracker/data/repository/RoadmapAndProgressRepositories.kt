@@ -261,8 +261,14 @@ class PreferencesRepositoryImpl(
 
     override val seededRoadmapVersion: Flow<Int> = preferencesDataStore.seededRoadmapVersion
 
+    override val dismissedUpdateVersion: Flow<String?> = preferencesDataStore.dismissedUpdateVersion
+
     override suspend fun updateThemePreference(preference: ThemePreference) {
         preferencesDataStore.setThemePreference(preference)
+    }
+
+    override suspend fun setDismissedUpdateVersion(version: String?) {
+        preferencesDataStore.setDismissedUpdateVersion(version)
     }
 }
 

@@ -87,6 +87,8 @@ export interface WebCloudGateway {
 
   updateProfileUsername(userId: string, username: string): Promise<void>;
   verifyDobAndChangePassword(confirmedDobIso: string, newPassword: string): Promise<void>;
+  sendPasswordResetEmail?(email: string, redirectTo?: string): Promise<void>;
+  completePasswordRecovery?(newPassword: string): Promise<void>;
 
   fetchAllMasterProblems(): Promise<MasterProblem[]>;
   fetchProgressForProblemIds(problemIds: readonly ProblemId[]): Promise<CloudProgressRecord[]>;
@@ -247,6 +249,60 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
     const { error } = await this.client.auth.signOut();
     if (error) {
       throw new Error(mapSupabaseErrorMessage(error));
+    }
+  }
+
+  async sendPasswordResetEmail(email: string, redirectTo?: string): Promise<void> {
+    const normalized = email.trim().toLowerCase();
+    const { error } = await this.client.auth.resetPasswordForEmail(
+      normalized,
+      redirectTo ? { redirectTo } : undefined,
+    );
+    if (error) {
+      // Do not leak whether an email exists; only surface genuine rate-limit or network errors.
+      const msg = (error.message ?? '').toLowerCase();
+      if (msg.includes('rate limit') || msg.includes('too many') || msg.includes('failed to fetch') || msg.includes('network')) {
+        throw new Error(mapSupabaseErrorMessage(error));
+      }
+    }
+  }
+
+  async completePasswordRecovery(newPassword: string): Promise<void> {
+    const { data: userData, error: userErr } = await this.client.auth.getUser();
+    if (userErr || !userData.user) {
+      if (userErr && isAccessRevokedError(userErr)) {
+        throw new CloudAccessRevokedError();
+      }
+      throw new CloudAuthExpiredError('Your password reset link has expired. Please request a new one.');
+    }
+
+    await this.verifyCurrentUserStillAllowed();
+
+    const { error } = await this.client.auth.updateUser({
+      password: newPassword,
+    });
+    if (error) {
+      if (isAccessRevokedError(error)) {
+        throw new CloudAccessRevokedError();
+      }
+      throw new Error(mapSupabaseErrorMessage(error));
+    }
+
+    // Touch updated_at so other logged-in devices re-verify their active session.
+    try {
+      const { data: ownProfile } = await this.client
+        .from('profiles')
+        .select('username')
+        .eq('id', userData.user.id)
+        .maybeSingle();
+      if (ownProfile && typeof (ownProfile as { username?: unknown }).username === 'string') {
+        await this.client
+          .from('profiles')
+          .update({ username: (ownProfile as { username: string }).username })
+          .eq('id', userData.user.id);
+      }
+    } catch {
+      // Best-effort cross-device notification; password update already succeeded.
     }
   }
 

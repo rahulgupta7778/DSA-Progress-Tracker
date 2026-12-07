@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.dsatracker.ui.components.ActivityHeatmapCard
 import com.example.dsatracker.ui.components.EmptyStatePanel
 import com.example.dsatracker.ui.components.SectionHeader
 import com.example.dsatracker.ui.components.StatusPill
@@ -137,6 +138,11 @@ fun ProgressDashboardScreen(
                     // Section 1: Overall Progress
                     item(key = "section_overall_progress") {
                         OverallProgressCard(analytics = state.analytics)
+                    }
+
+                    // Section 1b: Daily Activity Heatmap & Consistency Tracker
+                    item(key = "section_activity_heatmap") {
+                        ActivityHeatmapCard(summary = state.analytics.activityConsistency)
                     }
 
                     // Section 2: Status Distribution
