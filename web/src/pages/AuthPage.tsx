@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, Code2, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { AndroidAppDownloadCard } from '../components/AndroidAppDownloadCard';
 import { useApp } from '../context/AppContext';
 import {
   normalizeEmail,
@@ -400,6 +401,8 @@ export function AuthPage() {
             </form>
           )}
         </div>
+
+        <AndroidAppDownloadCard variant="compact" />
 
         <p className="text-center text-xs" style={{ color: 'var(--text-secondary)' }}>
           Sign in with the same account you use in the Android DSA Tracker app.

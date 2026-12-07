@@ -1,0 +1,156 @@
+name: Build & Publish Android APK Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: 'Release version tag (e.g. v1.0.1)'
+        required: true
+        type: string
+      release_notes:
+        description: 'Optional release notes shown on the Web update banner'
+        required: false
+        default: 'Bug fixes and improvements.'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release-apk:
+    name: Build Android APK & Publish GitHub Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release metadata
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.version_tag }}"
+            NOTES="${{ inputs.release_notes }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            NOTES="Android APK release ${GITHUB_REF_NAME}. Uninstall the previous version first only if Android reports a signing conflict, then install this APK."
+          fi
+          # Normalize tag to always start with 'v'
+          if [[ "$TAG" != v* ]]; then
+            TAG="v${TAG}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          {
+            echo "notes<<EOF"
+            echo "${NOTES}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Configure Supabase environment for APK build
+        shell: bash
+        env:
+          SECRET_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SECRET_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -n "$SECRET_SUPABASE_URL" ] && [ -n "$SECRET_SUPABASE_PUBLISHABLE_KEY" ]; then
+            printf "SUPABASE_URL=%s\nSUPABASE_PUBLISHABLE_KEY=%s\n" \
+              "$SECRET_SUPABASE_URL" "$SECRET_SUPABASE_PUBLISHABLE_KEY" > .env
+            echo "Using Supabase credentials from GitHub repository secrets."
+          elif [ -f .env.example ]; then
+            cp .env.example .env
+            echo "Using fallback .env.example for public Supabase client config."
+          fi
+
+      - name: Prepare signing keystore
+        id: signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
+            echo "build_type=release" >> "$GITHUB_OUTPUT"
+            echo "Using release upload keystore from GitHub Secrets."
+          elif [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+            echo "build_type=debug" >> "$GITHUB_OUTPUT"
+            echo "Using repository debug.keystore.base64 for consistent APK signing."
+          else
+            echo "build_type=debug" >> "$GITHUB_OUTPUT"
+            echo "Warning: No keystore found; Gradle will generate a default debug keystore."
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure gradlew is executable
+        run: chmod +x ./gradlew
+
+      - name: Build Android APK
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ "${{ steps.signing.outputs.build_type }}" = "release" ]; then
+            ./gradlew :app:assembleRelease --no-daemon
+          else
+            ./gradlew :app:assembleDebug --no-daemon
+          fi
+
+      - name: Package named APK artifact
+        id: artifact
+        shell: bash
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          if [ "${{ steps.signing.outputs.build_type }}" = "release" ]; then
+            SOURCE_APK="app/build/outputs/apk/release/app-release.apk"
+          else
+            SOURCE_APK="app/build/outputs/apk/debug/app-debug.apk"
+          fi
+
+          if [ ! -f "$SOURCE_APK" ]; then
+            echo "Error: Expected APK not found at $SOURCE_APK" >&2
+            exit 1
+          fi
+
+          OUT_APK="DSA-Tracker-${TAG}.apk"
+          cp "$SOURCE_APK" "$OUT_APK"
+          SHA256=$(sha256sum "$OUT_APK" | awk '{print $1}')
+          echo "apk_path=${OUT_APK}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+          ls -lh "$OUT_APK"
+
+      - name: Publish GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: DSA Tracker Android ${{ steps.meta.outputs.tag }}
+          body: |
+            ${{ steps.meta.outputs.notes }}
+
+            ---
+            **Install / Update Instructions**
+            1. Download `${{ steps.artifact.outputs.apk_path }}` on your Android phone.
+            2. If Android reports a conflict with an older build, uninstall the older version first (your cloud-synced progress stays safe in Supabase), then install the new APK.
+
+            **SHA-256:** `${{ steps.artifact.outputs.sha256 }}`
+          files: |
+            ${{ steps.artifact.outputs.apk_path }}
+          draft: false
+          prerelease: false

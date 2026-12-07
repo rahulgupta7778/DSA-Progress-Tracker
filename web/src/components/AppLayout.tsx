@@ -11,12 +11,15 @@ import {
   Monitor,
   Moon,
   ShieldAlert,
+  Smartphone,
   Sun,
   User,
   X,
 } from 'lucide-react';
+import { useAndroidRelease } from '../context/AndroidReleaseContext';
 import { useApp, type LogoutPreflightSummary } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
+import { AndroidUpdateBanner } from './AndroidUpdateBanner';
 import { SyncStatusPill } from './SyncStatusPill';
 import { SupersededEditsBanner } from './SupersededEditsBanner';
 
@@ -35,6 +38,7 @@ export function AppLayout() {
     discardSupersededOfflineEdits,
   } = useApp();
   const { mode, cycleMode } = useTheme();
+  const { release: androidRelease, hasUnseenUpdate } = useAndroidRelease();
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [logoutModal, setLogoutModal] = useState<LogoutPreflightSummary | null>(null);
@@ -159,6 +163,28 @@ export function AppLayout() {
         className="border-t p-3 space-y-2"
         style={{ borderColor: 'var(--border-subtle)' }}
       >
+        <NavLink
+          to="/profile#android-app"
+          onClick={onNavigate}
+          className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition-colors"
+          style={{
+            borderColor: hasUnseenUpdate ? 'var(--accent-primary)' : 'var(--border-subtle)',
+            backgroundColor: hasUnseenUpdate ? 'var(--accent-container)' : 'var(--bg-surface-subtle)',
+            color: hasUnseenUpdate ? 'var(--accent-on-container)' : 'var(--text-primary)',
+          }}
+        >
+          <span className="inline-flex items-center gap-2">
+            <Smartphone className="h-3.5 w-3.5" />
+            Android APK
+          </span>
+          <span
+            className="font-mono-code text-[11px]"
+            style={{ color: hasUnseenUpdate ? 'var(--accent-primary)' : 'var(--text-secondary)' }}
+          >
+            {hasUnseenUpdate ? 'New' : androidRelease?.version ?? 'Get'}
+          </span>
+        </NavLink>
+
         <button
           type="button"
           onClick={cycleMode}
@@ -302,6 +328,8 @@ export function AppLayout() {
             onReapply={reapplySupersededOfflineEdits}
             onDiscard={discardSupersededOfflineEdits}
           />
+
+          <AndroidUpdateBanner />
 
           <Outlet />
         </main>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
@@ -8,6 +9,7 @@ import {
   Shield,
   UserCheck,
 } from 'lucide-react';
+import { AndroidAppDownloadCard } from '../components/AndroidAppDownloadCard';
 import { useApp } from '../context/AppContext';
 import {
   normalizeUsername,
@@ -18,6 +20,7 @@ import {
 
 export function ProfilePage() {
   const { profile, syncStatus, syncNow, updateUsername, changePasswordWithDob } = useApp();
+  const location = useLocation();
 
   // Edit username state
   const [usernameInput, setUsernameInput] = useState(profile?.username ?? '');
@@ -38,6 +41,12 @@ export function ProfilePage() {
       setUsernameInput(profile.username);
     }
   }, [profile?.username]);
+
+  useEffect(() => {
+    if (location.hash === '#android-app') {
+      document.getElementById('android-app')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [location.hash]);
 
   const handleSaveUsername = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -373,6 +382,9 @@ export function ProfilePage() {
           </form>
         </section>
       </div>
+
+      {/* Android Mobile App (APK) Download & Update Status */}
+      <AndroidAppDownloadCard variant="full" />
     </div>
   );
 }
