@@ -97,7 +97,7 @@ export function RevisitPage() {
               key={item.key}
               type="button"
               onClick={() => setTab(item.key)}
-              className="rounded-lg px-3.5 py-1.5 text-xs font-medium cursor-pointer"
+              className="rounded-lg px-3.5 py-1.5 text-xs font-medium cursor-pointer transition-all duration-200"
               style={
                 tab === item.key
                   ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }
@@ -146,7 +146,7 @@ export function RevisitPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3">
-          {revisitProblems.map((problem) => {
+          {revisitProblems.map((problem, idx) => {
             const record = progressMap.get(problem.problemId);
             const status = record?.status ?? DEFAULT_PROBLEM_STATUS;
             const revisit = record?.revisit ?? 'Revisit';
@@ -156,10 +156,11 @@ export function RevisitPage() {
             return (
               <div
                 key={problem.problemId}
-                className="rounded-2xl border p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+                className="dsa-card-interactive animate-card-enter rounded-2xl border p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-subtle)',
+                  animationDelay: `${Math.min(idx * 30, 240)}ms`,
                 }}
               >
                 <div className="min-w-0 space-y-1">

@@ -1,5 +1,8 @@
 package com.example.dsatracker.ui.navigation
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,7 +21,9 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -43,6 +48,14 @@ fun DsaBottomNavBar(
                 val selected = currentRoute == destination.route ||
                     (destination == MainNavDestination.ROADMAP && ScreenRoutes.isRoadmapRoute(currentRoute))
                 val label = stringResource(destination.labelRes)
+                val iconScale by animateFloatAsState(
+                    targetValue = if (selected) 1.12f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                    label = "bottom_nav_icon_scale_${destination.name}",
+                )
                 NavigationBarItem(
                     selected = selected,
                     onClick = { onNavigate(destination) },
@@ -51,6 +64,10 @@ fun DsaBottomNavBar(
                         Icon(
                             imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
                             contentDescription = label,
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            },
                         )
                     },
                     label = {
@@ -89,6 +106,14 @@ fun DsaNavigationRail(
             val selected = currentRoute == destination.route ||
                 (destination == MainNavDestination.ROADMAP && ScreenRoutes.isRoadmapRoute(currentRoute))
             val label = stringResource(destination.labelRes)
+            val iconScale by animateFloatAsState(
+                targetValue = if (selected) 1.12f else 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+                label = "nav_rail_icon_scale_${destination.name}",
+            )
             NavigationRailItem(
                 selected = selected,
                 onClick = { onNavigate(destination) },
@@ -97,6 +122,10 @@ fun DsaNavigationRail(
                     Icon(
                         imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
                         contentDescription = label,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = iconScale
+                            scaleY = iconScale
+                        },
                     )
                 },
                 label = {

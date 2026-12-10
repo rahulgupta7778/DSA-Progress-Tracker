@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ActivityHeatmapCard } from '../components/ActivityHeatmapCard';
 import { CelebrationToast } from '../components/CelebrationToast';
+import { AnimatedNumber, AnimatedProgressBar } from '../components/MotionPrimitives';
 import { DifficultyBadge, PlatformBadge } from '../components/PlatformDifficultyBadges';
 import { useApp } from '../context/AppContext';
 import { computeActivityConsistency } from '../domain/activityHeatmap';
@@ -128,7 +129,7 @@ export function DashboardPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/problems"
-            className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95"
+            className="dsa-btn-tactile inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white hover:opacity-95"
             style={{ backgroundColor: 'var(--accent-primary)' }}
           >
             Browse Problems
@@ -136,7 +137,7 @@ export function DashboardPage() {
           </Link>
           <Link
             to="/revisit"
-            className="inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors"
+            className="dsa-btn-tactile inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold"
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-strong)',
@@ -152,11 +153,12 @@ export function DashboardPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Hero Progress Card with Circular Completion Ring */}
         <section
-          className="lg:col-span-7 rounded-2xl border p-6 relative overflow-hidden"
+          className="dsa-card-interactive animate-card-enter lg:col-span-7 rounded-2xl border p-6 relative overflow-hidden"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
             backgroundImage: 'radial-gradient(circle at top right, var(--hero-glow), transparent 62%)',
+            animationDelay: '30ms',
           }}
           data-testid="hero-progress-card"
         >
@@ -170,7 +172,7 @@ export function DashboardPage() {
               </p>
               <div className="mt-1 flex items-baseline gap-2">
                 <span className="text-3xl sm:text-4xl font-bold font-mono-code">
-                  {analytics.completedProblems}
+                  <AnimatedNumber value={analytics.completedProblems} />
                 </span>
                 <span className="text-base font-mono-code" style={{ color: 'var(--text-secondary)' }}>
                   / {analytics.totalProblems} solved
@@ -180,7 +182,7 @@ export function DashboardPage() {
 
             {/* Live Real Streak Pill */}
             <div
-              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold"
+              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors"
               style={
                 activitySummary.currentStreakDays > 0
                   ? {
@@ -206,7 +208,7 @@ export function DashboardPage() {
                 }}
               />
               <span className="font-mono-code">
-                {activitySummary.currentStreakDays}d streak
+                <AnimatedNumber value={activitySummary.currentStreakDays} suffix="d streak" />
               </span>
             </div>
           </div>
@@ -216,7 +218,7 @@ export function DashboardPage() {
 
             <div className="grid w-full flex-1 grid-cols-3 gap-2.5 text-xs">
               <div
-                className="rounded-xl border p-3"
+                className="dsa-surface-smooth rounded-xl border p-3"
                 style={{
                   backgroundColor: 'var(--bg-surface-subtle)',
                   borderColor: 'var(--border-subtle)',
@@ -224,11 +226,11 @@ export function DashboardPage() {
               >
                 <div style={{ color: 'var(--text-secondary)' }}>Remaining</div>
                 <div className="mt-1 text-xl font-bold font-mono-code">
-                  {analytics.remainingProblems}
+                  <AnimatedNumber value={analytics.remainingProblems} />
                 </div>
               </div>
               <div
-                className="rounded-xl border p-3"
+                className="dsa-surface-smooth rounded-xl border p-3"
                 style={{
                   backgroundColor: 'var(--bg-surface-subtle)',
                   borderColor: 'var(--border-subtle)',
@@ -236,11 +238,11 @@ export function DashboardPage() {
               >
                 <div style={{ color: 'var(--text-secondary)' }}>Attempted</div>
                 <div className="mt-1 text-xl font-bold font-mono-code">
-                  {analytics.attemptedProblems}
+                  <AnimatedNumber value={analytics.attemptedProblems} />
                 </div>
               </div>
               <div
-                className="rounded-xl border p-3"
+                className="dsa-surface-smooth rounded-xl border p-3"
                 style={{
                   backgroundColor: 'var(--bg-surface-subtle)',
                   borderColor: 'var(--border-subtle)',
@@ -248,7 +250,7 @@ export function DashboardPage() {
               >
                 <div style={{ color: 'var(--text-secondary)' }}>With Notes</div>
                 <div className="mt-1 text-xl font-bold font-mono-code">
-                  {analytics.notesCount}
+                  <AnimatedNumber value={analytics.notesCount} />
                 </div>
               </div>
             </div>
@@ -257,15 +259,19 @@ export function DashboardPage() {
 
         {/* Up Next Smart Focus Card */}
         <section
-          className="lg:col-span-5 rounded-2xl border p-6 flex flex-col justify-between gap-4"
+          className="dsa-card-interactive animate-card-enter lg:col-span-5 rounded-2xl border p-6 flex flex-col justify-between gap-4 overflow-hidden"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: upNext ? 'var(--border-strong)' : 'var(--border-subtle)',
+            animationDelay: '90ms',
           }}
           data-testid="up-next-card"
         >
           {upNext ? (
-            <>
+            <div
+              key={upNext.problem.problemId}
+              className="animate-upnext-enter flex flex-1 flex-col justify-between gap-4"
+            >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-1.5">
@@ -328,7 +334,7 @@ export function DashboardPage() {
                     href={upNextSafeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-95"
+                    className="dsa-btn-tactile inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-white hover:opacity-95"
                     style={{ backgroundColor: 'var(--accent-primary)' }}
                     data-testid="up-next-open-link"
                   >
@@ -342,7 +348,7 @@ export function DashboardPage() {
                     type="button"
                     disabled={markingUpNext}
                     onClick={() => void handleMarkUpNextDone()}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50"
+                    className="dsa-btn-tactile inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
                     style={{
                       backgroundColor: 'var(--status-done-bg)',
                       borderColor: 'transparent',
@@ -350,12 +356,12 @@ export function DashboardPage() {
                     }}
                     data-testid="up-next-mark-done-btn"
                   >
-                    <Check className="h-3.5 w-3.5" />
+                    <Check className={`h-3.5 w-3.5 ${markingUpNext ? 'animate-dsa-pop' : ''}`} />
                     {markingUpNext ? 'Saving...' : 'Mark Done'}
                   </button>
                 )}
               </div>
-            </>
+            </div>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center text-center py-4 space-y-2">
               <div
@@ -385,10 +391,11 @@ export function DashboardPage() {
       {/* 4 Compact Summary KPIs */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div
-          className="rounded-2xl border p-5 flex flex-col justify-between"
+          className="dsa-card-interactive animate-card-enter rounded-2xl border p-5 flex flex-col justify-between"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
+            animationDelay: '130ms',
           }}
         >
           <div className="flex items-center justify-between">
@@ -398,7 +405,7 @@ export function DashboardPage() {
             <CheckCircle2 className="h-4 w-4" style={{ color: 'var(--status-done-fg)' }} />
           </div>
           <div className="mt-3 text-3xl font-bold font-mono-code">
-            {analytics.statusCounts['Done']}
+            <AnimatedNumber value={analytics.statusCounts['Done']} />
           </div>
           <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
             Marked Done
@@ -406,10 +413,11 @@ export function DashboardPage() {
         </div>
 
         <div
-          className="rounded-2xl border p-5 flex flex-col justify-between"
+          className="dsa-card-interactive animate-card-enter rounded-2xl border p-5 flex flex-col justify-between"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
+            animationDelay: '175ms',
           }}
         >
           <div className="flex items-center justify-between">
@@ -419,7 +427,7 @@ export function DashboardPage() {
             <BookmarkCheck className="h-4 w-4" style={{ color: 'var(--status-tried-fg)' }} />
           </div>
           <div className="mt-3 text-3xl font-bold font-mono-code">
-            {analytics.revisitActionableCount}
+            <AnimatedNumber value={analytics.revisitActionableCount} />
           </div>
           <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
             {analytics.revisitCounts['Revisit']} Revisit &bull; {analytics.revisitCounts['Can Revisit']} Can Revisit
@@ -427,10 +435,11 @@ export function DashboardPage() {
         </div>
 
         <div
-          className="rounded-2xl border p-5 flex flex-col justify-between"
+          className="dsa-card-interactive animate-card-enter rounded-2xl border p-5 flex flex-col justify-between"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
+            animationDelay: '220ms',
           }}
         >
           <div className="flex items-center justify-between">
@@ -440,7 +449,7 @@ export function DashboardPage() {
             <Target className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
           </div>
           <div className="mt-3 text-3xl font-bold font-mono-code">
-            {analytics.attemptedProblems - analytics.completedProblems}
+            <AnimatedNumber value={analytics.attemptedProblems - analytics.completedProblems} />
           </div>
           <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
             Tried, Logic, or Code Done
@@ -448,10 +457,11 @@ export function DashboardPage() {
         </div>
 
         <div
-          className="rounded-2xl border p-5 flex flex-col justify-between"
+          className="dsa-card-interactive animate-card-enter rounded-2xl border p-5 flex flex-col justify-between"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
+            animationDelay: '265ms',
           }}
         >
           <div className="flex items-center justify-between">
@@ -461,7 +471,7 @@ export function DashboardPage() {
             <FileText className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
           </div>
           <div className="mt-3 text-3xl font-bold font-mono-code">
-            {analytics.notesCount}
+            <AnimatedNumber value={analytics.notesCount} />
           </div>
           <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
             Problems with notes
@@ -474,7 +484,7 @@ export function DashboardPage() {
 
       {/* Exact 5-Status Breakdown */}
       <section
-        className="rounded-2xl border p-6 space-y-4"
+        className="dsa-surface-smooth rounded-2xl border p-6 space-y-4"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-subtle)',
@@ -494,7 +504,7 @@ export function DashboardPage() {
             return (
               <div
                 key={status}
-                className="rounded-xl border p-3.5 space-y-2"
+                className="dsa-card-interactive rounded-xl border p-3.5 space-y-2"
                 style={{
                   backgroundColor: 'var(--bg-surface-subtle)',
                   borderColor: 'var(--border-subtle)',
@@ -507,7 +517,9 @@ export function DashboardPage() {
                   {status}
                 </span>
                 <div className="flex items-baseline justify-between">
-                  <span className="text-2xl font-bold font-mono-code">{count}</span>
+                  <span className="text-2xl font-bold font-mono-code">
+                    <AnimatedNumber value={count} />
+                  </span>
                   <span className="text-xs font-mono-code" style={{ color: 'var(--text-secondary)' }}>
                     {ratio}%
                   </span>
@@ -542,7 +554,26 @@ function HeroCompletionRing({ percent, pctLabel }: { percent: number; pctLabel: 
   const strokeWidth = 10;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference * (1 - percent / 100);
+  const [renderedPercent, setRenderedPercent] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+      setRenderedPercent(percent);
+      return;
+    }
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setRenderedPercent(percent);
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [percent]);
+
+  const dashOffset = circumference * (1 - renderedPercent / 100);
 
   return (
     <div
@@ -575,11 +606,13 @@ function HeroCompletionRing({ percent, pctLabel }: { percent: number; pctLabel: 
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
-          style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+          style={{ transition: 'stroke-dashoffset 720ms cubic-bezier(0.22, 1, 0.36, 1)' }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-xl font-bold font-mono-code leading-none">{pctLabel}%</span>
+        <span className="text-xl font-bold font-mono-code leading-none">
+          <AnimatedNumber value={percent} decimals={1} durationMs={650} suffix="%" />
+        </span>
         <span className="mt-1 text-[10px] font-medium uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
           Done
         </span>
@@ -599,7 +632,7 @@ function BucketListCard({
 }) {
   return (
     <section
-      className="rounded-2xl border p-6 space-y-4"
+      className="dsa-surface-smooth rounded-2xl border p-6 space-y-4"
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderColor: 'var(--border-subtle)',
@@ -607,7 +640,7 @@ function BucketListCard({
     >
       <h2 className="text-sm font-semibold">{title}</h2>
       <div className={twoColumn ? 'grid grid-cols-1 gap-4 md:grid-cols-2' : 'space-y-3.5'}>
-        {buckets.map((bucket) => (
+        {buckets.map((bucket, idx) => (
           <div key={bucket.label} className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-medium truncate">{bucket.label}</span>
@@ -615,21 +648,10 @@ function BucketListCard({
                 {bucket.done}/{bucket.total} ({bucket.completionPercent.toFixed(0)}%)
               </span>
             </div>
-            <div
-              className="h-2 w-full overflow-hidden rounded-full"
-              style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
-            >
-              <div
-                className="h-full rounded-full transition-all duration-500"
-                style={{
-                  width: `${Math.min(100, Math.max(0, bucket.completionPercent))}%`,
-                  backgroundColor:
-                    bucket.completionPercent >= 100
-                      ? 'var(--status-done-fg)'
-                      : 'var(--accent-primary)',
-                }}
-              />
-            </div>
+            <AnimatedProgressBar
+              percent={bucket.completionPercent}
+              delayMs={Math.min(idx * 25, 250)}
+            />
           </div>
         ))}
       </div>

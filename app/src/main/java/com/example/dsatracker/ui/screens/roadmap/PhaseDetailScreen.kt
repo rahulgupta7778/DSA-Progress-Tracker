@@ -2,7 +2,7 @@ package com.example.dsatracker.ui.screens.roadmap
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +54,8 @@ import com.example.dsatracker.domain.model.MasterProblem
 import com.example.dsatracker.domain.model.RoadmapTopicSummary
 import com.example.dsatracker.ui.components.EmptyStatePanel
 import com.example.dsatracker.ui.components.StatusPill
+import com.example.dsatracker.ui.components.pressSpringScale
+import com.example.dsatracker.ui.components.staggeredEntrance
 import com.example.dsatracker.ui.theme.MonoFontFamily
 import kotlinx.coroutines.launch
 
@@ -248,6 +250,12 @@ fun PhaseDetailScreen(
                                         index = index + 1,
                                         topic = topic,
                                         onClick = { onOpenTopic(state.phaseName, topic.topicName) },
+                                        modifier = Modifier.staggeredEntrance(
+                                            index = index,
+                                            maxStaggerIndex = 7,
+                                            staggerStepMillis = 30L,
+                                            key = "phase_topic_anim_${topic.topicName}",
+                                        ),
                                     )
                                 }
                             }
@@ -284,12 +292,16 @@ private fun PhaseTopicCard(
     index: Int,
     topic: RoadmapTopicSummary,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
-        modifier = Modifier
+        onClick = onClick,
+        interactionSource = interactionSource,
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
-            .clickable(onClick = onClick)
+            .pressSpringScale(interactionSource, pressedScale = 0.985f)
             .testTag("phase_topic_card_${topic.topicName}"),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,

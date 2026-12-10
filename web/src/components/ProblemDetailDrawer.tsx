@@ -70,14 +70,14 @@ export function ProblemDetailDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]"
+      className="animate-backdrop-in fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={problem.problemName}
     >
       <div
-        className="flex h-full w-full max-w-xl flex-col border-l shadow-xl"
+        className="animate-drawer-right flex h-full w-full max-w-xl flex-col border-l shadow-xl"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-subtle)',
@@ -128,7 +128,7 @@ export function ProblemDetailDrawer({
                 href={safeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                className="dsa-btn-tactile inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-white hover:opacity-95"
                 style={{ backgroundColor: 'var(--accent-primary)' }}
               >
                 Open on {problem.platform}
@@ -218,7 +218,7 @@ export function ProblemDetailDrawer({
               </label>
               {notesSavedFeedback && (
                 <span
-                  className="inline-flex items-center gap-1 text-xs font-medium"
+                  className="animate-dsa-pop inline-flex items-center gap-1 text-xs font-medium"
                   style={{ color: 'var(--status-done-fg)' }}
                 >
                   <Check className="h-3.5 w-3.5" /> Saved &amp; queued

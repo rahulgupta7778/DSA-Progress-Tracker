@@ -87,9 +87,14 @@ export function SyncStatusPill({
         <span>{label}</span>
         {!compact && realtimeState === 'CONNECTED' && status === 'SYNCED' && (
           <span
-            className="inline-flex items-center gap-1 border-l pl-2 opacity-80"
+            className="inline-flex items-center gap-1.5 border-l pl-2 opacity-85"
             style={{ borderColor: 'currentColor' }}
           >
+            <span
+              className="animate-sync-pulse inline-block h-1.5 w-1.5 rounded-full"
+              style={{ backgroundColor: 'currentColor' }}
+              aria-hidden="true"
+            />
             <Wifi className="h-3 w-3" />
             Live
           </span>
@@ -100,7 +105,7 @@ export function SyncStatusPill({
         type="button"
         onClick={onSyncNow}
         disabled={isSyncing || !snapshot.isOnline}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+        className="dsa-btn-tactile inline-flex h-8 w-8 items-center justify-center rounded-lg border disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
         style={{
           borderColor: 'var(--border-subtle)',
           backgroundColor: 'var(--bg-surface)',

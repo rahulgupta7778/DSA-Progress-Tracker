@@ -1,8 +1,10 @@
 package com.example.dsatracker.ui.screens.roadmap
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,12 +20,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.UnfoldLess
@@ -47,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -58,6 +60,8 @@ import com.example.dsatracker.domain.model.MasterProblem
 import com.example.dsatracker.domain.model.RoadmapSubtopicGroup
 import com.example.dsatracker.ui.components.EmptyStatePanel
 import com.example.dsatracker.ui.components.StatusPill
+import com.example.dsatracker.ui.components.pressSpringScale
+import com.example.dsatracker.ui.components.staggeredEntrance
 import kotlinx.coroutines.launch
 
 @Composable
@@ -292,10 +296,10 @@ fun TopicProblemsScreen(
                                     }
 
                                     if (isExpanded) {
-                                        items(
+                                        itemsIndexed(
                                             items = group.problems,
-                                            key = { problem -> "problem_${problem.problemId}" },
-                                        ) { problem ->
+                                            key = { _, problem -> "problem_${problem.problemId}" },
+                                        ) { index, problem ->
                                             ProblemCard(
                                                 problem = problem,
                                                 onOpenUrl = handleOpenUrl,
@@ -307,6 +311,12 @@ fun TopicProblemsScreen(
                                                 },
                                                 isHighlighted = problem.problemId == state.highlightedProblemId,
                                                 onCardClick = { onOpenProblemDetail(problem.problemId) },
+                                                modifier = Modifier.staggeredEntrance(
+                                                    index = index,
+                                                    maxStaggerIndex = 6,
+                                                    staggerStepMillis = 26L,
+                                                    key = "topic_problem_${problem.problemId}",
+                                                ),
                                             )
                                         }
                                     }
@@ -346,12 +356,21 @@ private fun SubtopicSectionHeader(
     isExpanded: Boolean,
     onToggle: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isExpanded) 180f else 0f,
+        animationSpec = tween(durationMillis = 220),
+        label = "subtopic_chevron_rotation",
+    )
+
     Surface(
+        onClick = onToggle,
+        interactionSource = interactionSource,
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 4.dp)
             .heightIn(min = 48.dp)
-            .clickable(onClick = onToggle)
+            .pressSpringScale(interactionSource, pressedScale = 0.985f)
             .testTag("subtopic_header_${group.subtopicName}"),
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -377,14 +396,16 @@ private fun SubtopicSectionHeader(
             )
             Spacer(modifier = Modifier.width(6.dp))
             Icon(
-                imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                imageVector = Icons.Outlined.ExpandMore,
                 contentDescription = if (isExpanded) {
                     stringResource(R.string.cd_collapse_subtopic, group.subtopicName)
                 } else {
                     stringResource(R.string.cd_expand_subtopic, group.subtopicName)
                 },
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer { rotationZ = chevronRotation },
             )
         }
     }

@@ -1,15 +1,19 @@
 package com.example.dsatracker.ui.screens.progress
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,16 +29,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -62,7 +67,11 @@ import com.example.dsatracker.domain.model.RevisitStatus
 import com.example.dsatracker.domain.model.StatusCountItem
 import com.example.dsatracker.domain.model.TopicProgressItem
 import com.example.dsatracker.ui.components.DsaCard
+import com.example.dsatracker.ui.components.SmoothAnimatedProgressBar
 import com.example.dsatracker.ui.components.StatusPill
+import com.example.dsatracker.ui.components.pressSpringScale
+import com.example.dsatracker.ui.components.rememberAnimatedInt
+import com.example.dsatracker.ui.components.rememberAnimatedProgress
 import com.example.dsatracker.ui.screens.roadmap.PlatformBadge
 import com.example.dsatracker.ui.theme.LocalDsaStatusColors
 import com.example.dsatracker.ui.theme.MetricNumberStyle
@@ -73,7 +82,19 @@ fun OverallProgressCard(
     analytics: ProgressDashboardAnalytics,
     modifier: Modifier = Modifier,
 ) {
-    val percentageLabel = ProgressPercentageFormatter.format(analytics.completionPercentage)
+    val targetFraction = analytics.completionFraction.coerceIn(0f, 1f)
+    val animatedFraction = rememberAnimatedProgress(
+        targetFraction = targetFraction,
+        durationMillis = 720,
+    )
+    val percentageLabel = if (animatedFraction == targetFraction) {
+        ProgressPercentageFormatter.format(analytics.completionPercentage)
+    } else {
+        ProgressPercentageFormatter.format((animatedFraction * 100f).toDouble())
+    }
+    val animatedTotal = rememberAnimatedInt(analytics.totalProblems)
+    val animatedCompleted = rememberAnimatedInt(analytics.completedProblems)
+    val animatedRemaining = rememberAnimatedInt(analytics.remainingProblems)
     val statusColors = LocalDsaStatusColors.current
 
     DsaCard(
@@ -93,8 +114,8 @@ fun OverallProgressCard(
             StatusPill(
                 text = stringResource(
                     R.string.progress_overall_fraction_label,
-                    analytics.completedProblems,
-                    analytics.totalProblems,
+                    animatedCompleted,
+                    animatedTotal,
                 ),
                 isAccent = analytics.completedProblems > 0,
             )
@@ -107,7 +128,7 @@ fun OverallProgressCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CompletionRingIndicator(
-                fraction = analytics.completionFraction,
+                fraction = animatedFraction,
                 percentageText = percentageLabel,
             )
 
@@ -146,7 +167,7 @@ fun OverallProgressCard(
         ) {
             OverallMetricColumn(
                 label = stringResource(R.string.progress_metric_total),
-                value = analytics.totalProblems.toString(),
+                value = animatedTotal.toString(),
                 valueColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .weight(1f)
@@ -154,7 +175,7 @@ fun OverallProgressCard(
             )
             OverallMetricColumn(
                 label = stringResource(R.string.progress_metric_completed),
-                value = analytics.completedProblems.toString(),
+                value = animatedCompleted.toString(),
                 valueColor = if (analytics.completedProblems > 0) {
                     statusColors.onDoneContainer
                 } else {
@@ -166,7 +187,7 @@ fun OverallProgressCard(
             )
             OverallMetricColumn(
                 label = stringResource(R.string.progress_metric_remaining),
-                value = analytics.remainingProblems.toString(),
+                value = animatedRemaining.toString(),
                 valueColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .weight(1f)
@@ -278,6 +299,10 @@ fun StatusDistributionCard(
             item to statusIndicatorColor(item.status)
         }
         val trackColor = MaterialTheme.colorScheme.surfaceVariant
+        val barReveal = rememberAnimatedProgress(
+            targetFraction = 1f,
+            durationMillis = 660,
+        )
 
         Canvas(
             modifier = Modifier
@@ -291,9 +316,10 @@ fun StatusDistributionCard(
             )
             if (totalProblems > 0) {
                 var currentX = 0f
+                val revealedWidth = size.width * barReveal
                 for ((item, color) in segmentColors) {
                     if (item.count <= 0) continue
-                    val segmentWidth = (item.count.toFloat() / totalProblems.toFloat()) * size.width
+                    val segmentWidth = (item.count.toFloat() / totalProblems.toFloat()) * revealedWidth
                     drawRect(
                         color = color,
                         topLeft = Offset(currentX, 0f),
@@ -307,8 +333,9 @@ fun StatusDistributionCard(
         Spacer(modifier = Modifier.height(16.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            distribution.forEach { item ->
+            distribution.forEachIndexed { index, item ->
                 val dotColor = statusIndicatorColor(item.status)
+                val animatedCount = rememberAnimatedInt(item.count)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -335,7 +362,7 @@ fun StatusDistributionCard(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = item.count.toString(),
+                            text = animatedCount.toString(),
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = MonoFontFamily,
                             ),
@@ -343,14 +370,12 @@ fun StatusDistributionCard(
                         )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
-                    LinearProgressIndicator(
-                        progress = { item.fraction },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp)),
+                    SmoothAnimatedProgressBar(
+                        targetFraction = item.fraction,
+                        height = 4.dp,
                         color = dotColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        delayMillis = index * 45,
                     )
                 }
             }
@@ -404,14 +429,12 @@ fun PlatformProgressCard(
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        progress = { item.completionFraction },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(2.5.dp)),
+                    SmoothAnimatedProgressBar(
+                        targetFraction = item.completionFraction,
+                        height = 5.dp,
                         color = MaterialTheme.colorScheme.primary,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        delayMillis = index * 40,
                     )
                 }
                 if (index < platforms.lastIndex) {
@@ -432,12 +455,15 @@ fun PhaseProgressCard(
     modifier: Modifier = Modifier,
 ) {
     val percentageLabel = ProgressPercentageFormatter.format(phase.completionPercentage)
+    val interactionSource = remember { MutableInteractionSource() }
 
     Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 76.dp)
-            .clickable(onClick = onClick)
+            .pressSpringScale(interactionSource, pressedScale = 0.985f)
             .testTag("progress_phase_card_${phase.phaseIndex}"),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
@@ -508,12 +534,9 @@ fun PhaseProgressCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            LinearProgressIndicator(
-                progress = { phase.completionFraction },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
+            SmoothAnimatedProgressBar(
+                targetFraction = phase.completionFraction,
+                height = 6.dp,
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
@@ -595,18 +618,36 @@ fun TopicProgressExpandableCard(
 
                 Spacer(modifier = Modifier.width(4.dp))
 
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (isExpanded) 180f else 0f,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "topic_accordion_chevron",
+                )
+
                 Icon(
-                    imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    imageVector = Icons.Outlined.ExpandMore,
                     contentDescription = stringResource(R.string.cd_toggle_topic_progress),
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer { rotationZ = chevronRotation },
                 )
             }
 
             AnimatedVisibility(
                 visible = isExpanded,
-                enter = expandVertically(animationSpec = tween(220)) + fadeIn(animationSpec = tween(180)),
-                exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(animationSpec = tween(140)),
+                enter = expandVertically(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                ) + fadeIn(animationSpec = tween(180)),
+                exit = shrinkVertically(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                ) + fadeOut(animationSpec = tween(140)),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     topics.forEachIndexed { index, topic ->
@@ -699,12 +740,9 @@ private fun TopicProgressRow(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        LinearProgressIndicator(
-            progress = { topic.completionFraction },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp)),
+        SmoothAnimatedProgressBar(
+            targetFraction = topic.completionFraction,
+            height = 4.dp,
             color = MaterialTheme.colorScheme.primary,
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
         )
@@ -795,8 +833,9 @@ fun RevisitOverviewCard(
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
+                val animatedRevisitCount = rememberAnimatedInt(analytics.revisitCount)
                 Text(
-                    text = analytics.revisitCount.toString(),
+                    text = animatedRevisitCount.toString(),
                     style = MetricNumberStyle,
                     color = if (hasRevisitProblems) {
                         statusColors.onTriedContainer
@@ -806,19 +845,22 @@ fun RevisitOverviewCard(
                     modifier = Modifier.testTag("progress_revisit_highlight_count"),
                 )
                 if (hasRevisitProblems) {
+                    val highlightChevronRotation by animateFloatAsState(
+                        targetValue = if (isRevisitExpanded) 180f else 0f,
+                        animationSpec = tween(durationMillis = 220),
+                        label = "revisit_highlight_chevron",
+                    )
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
-                        imageVector = if (isRevisitExpanded) {
-                            Icons.Outlined.ExpandLess
-                        } else {
-                            Icons.Outlined.ExpandMore
-                        },
+                        imageVector = Icons.Outlined.ExpandMore,
                         contentDescription = stringResource(
                             R.string.cd_toggle_revisit_problems,
                             RevisitStatus.REVISIT.displayLabel,
                         ),
                         tint = statusColors.onTriedContainer,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier
+                            .size(20.dp)
+                            .graphicsLayer { rotationZ = highlightChevronRotation },
                     )
                 }
             }
@@ -862,8 +904,18 @@ fun RevisitOverviewCard(
 
         AnimatedVisibility(
             visible = activeFilter != null && filteredProblems.isNotEmpty(),
-            enter = expandVertically(animationSpec = tween(220)) + fadeIn(animationSpec = tween(180)),
-            exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(animationSpec = tween(140)),
+            enter = expandVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            ) + fadeIn(animationSpec = tween(180)),
+            exit = shrinkVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            ) + fadeOut(animationSpec = tween(140)),
         ) {
             if (activeFilter != null && filteredProblems.isNotEmpty()) {
                 Column(
@@ -949,15 +1001,22 @@ private fun RevisitDistributionRow(
             color = MaterialTheme.colorScheme.onSurface,
         )
         if (isNavigable) {
+            val rowChevronRotation by animateFloatAsState(
+                targetValue = if (isExpanded) 180f else 0f,
+                animationSpec = tween(durationMillis = 220),
+                label = "revisit_row_chevron",
+            )
             Spacer(modifier = Modifier.width(4.dp))
             Icon(
-                imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                imageVector = Icons.Outlined.ExpandMore,
                 contentDescription = stringResource(
                     R.string.cd_toggle_revisit_problems,
                     item.revisit.displayLabel,
                 ),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier
+                    .size(18.dp)
+                    .graphicsLayer { rotationZ = rowChevronRotation },
             )
         }
     }
@@ -968,11 +1027,14 @@ private fun RevisitProblemRow(
     problem: MasterProblem,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clickable(onClick = onClick)
+            .pressSpringScale(interactionSource, pressedScale = 0.985f)
             .testTag("progress_revisit_problem_${problem.serialNo}"),
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),

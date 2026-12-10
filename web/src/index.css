@@ -121,19 +121,20 @@ body,
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  transition: background-color 260ms ease, color 260ms ease;
 }
 
 .font-mono-code {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* Subtle micro-interactions */
+/* Subtle micro-interactions & App-Wide Linear/LeetCode Motion */
 @keyframes dsa-pop {
   0% {
-    transform: scale(0.86);
+    transform: scale(0.84);
   }
   55% {
-    transform: scale(1.08);
+    transform: scale(1.1);
   }
   100% {
     transform: scale(1);
@@ -153,10 +154,114 @@ body,
 
 @keyframes dsa-row-done-flash {
   0% {
-    background-color: var(--status-done-bg);
+    background-color: color-mix(in srgb, var(--status-done-bg) 95%, transparent);
+    box-shadow: inset 3px 0 0 var(--status-done-fg);
+  }
+  35% {
+    background-color: color-mix(in srgb, var(--status-done-bg) 65%, transparent);
+    box-shadow: inset 3px 0 0 var(--status-done-fg);
   }
   100% {
     background-color: transparent;
+    box-shadow: inset 0 0 0 transparent;
+  }
+}
+
+@keyframes dsa-page-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dsa-card-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.988);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dsa-upnext-enter {
+  0% {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes dsa-heatmap-cell-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.62);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dsa-drawer-right-in {
+  0% {
+    opacity: 0.4;
+    transform: translateX(28px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes dsa-drawer-left-in {
+  0% {
+    opacity: 0.4;
+    transform: translateX(-28px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes dsa-modal-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dsa-backdrop-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes dsa-sync-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
   }
 }
 
@@ -169,7 +274,86 @@ body,
 }
 
 .animate-row-done-flash {
-  animation: dsa-row-done-flash 850ms ease-out;
+  animation: dsa-row-done-flash 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-page-enter {
+  animation: dsa-page-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-card-enter {
+  animation: dsa-card-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-upnext-enter {
+  animation: dsa-upnext-enter 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-heatmap-cell {
+  animation: dsa-heatmap-cell-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-drawer-right {
+  animation: dsa-drawer-right-in 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-drawer-left {
+  animation: dsa-drawer-left-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-modal-in {
+  animation: dsa-modal-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-backdrop-in {
+  animation: dsa-backdrop-in 180ms ease-out both;
+}
+
+.animate-sync-pulse {
+  animation: dsa-sync-pulse 2.2s ease-in-out infinite;
+}
+
+.dsa-card-interactive {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    background-color 240ms ease,
+    color 240ms ease;
+}
+
+.dsa-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent-primary) 42%, var(--border-subtle)) !important;
+  box-shadow: 0 10px 26px -14px var(--hero-glow);
+}
+
+.dsa-surface-smooth {
+  transition: background-color 240ms ease, border-color 240ms ease, color 240ms ease;
+}
+
+.dsa-btn-tactile {
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+.dsa-btn-tactile:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.dsa-btn-tactile:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.dsa-heatmap-cell-btn {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+}
+
+.dsa-heatmap-cell-btn:hover:not(:disabled) {
+  transform: scale(1.3);
+  z-index: 10;
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.25);
 }
 
 /* Landing page visual textures & smooth accents */
@@ -349,9 +533,24 @@ body,
   .animate-badge-sparkle,
   .animate-badge-aura,
   .animate-dsa-pop,
-  .animate-dsa-toast {
+  .animate-dsa-toast,
+  .animate-row-done-flash,
+  .animate-page-enter,
+  .animate-card-enter,
+  .animate-upnext-enter,
+  .animate-heatmap-cell,
+  .animate-drawer-right,
+  .animate-drawer-left,
+  .animate-modal-in,
+  .animate-backdrop-in,
+  .animate-sync-pulse,
+  .dsa-card-interactive,
+  .dsa-surface-smooth,
+  .dsa-btn-tactile,
+  .dsa-heatmap-cell-btn {
     animation: none !important;
     transition: none !important;
+    transform: none !important;
   }
 }
 

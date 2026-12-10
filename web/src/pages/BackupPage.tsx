@@ -122,10 +122,11 @@ export function BackupPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Export Card */}
         <section
-          className="rounded-2xl border p-6 space-y-4"
+          className="dsa-card-interactive animate-card-enter rounded-2xl border p-6 space-y-4"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
+            animationDelay: '30ms',
           }}
         >
           <div className="flex items-center gap-2.5">
@@ -189,7 +190,7 @@ export function BackupPage() {
             type="button"
             onClick={() => void handleExport()}
             disabled={exportBusy}
-            className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-opacity disabled:opacity-50 cursor-pointer"
+            className="dsa-btn-tactile inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
             style={{ backgroundColor: 'var(--accent-primary)' }}
           >
             {exportBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
@@ -236,10 +237,11 @@ export function BackupPage() {
 
         {/* Import Card */}
         <section
-          className="rounded-2xl border p-6 space-y-4"
+          className="dsa-card-interactive animate-card-enter rounded-2xl border p-6 space-y-4"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
+            animationDelay: '85ms',
           }}
         >
           <div className="flex items-center gap-2.5">
@@ -473,14 +475,14 @@ export function BackupPage() {
       {/* Explicit Restore Confirmation Modal */}
       {confirmMode && preview && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
           onClick={() => !restoreBusy && setConfirmMode(null)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="restore-confirm-title"
         >
           <div
-            className="w-full max-w-md rounded-2xl border p-6 shadow-xl space-y-4"
+            className="animate-modal-in w-full max-w-md rounded-2xl border p-6 shadow-xl space-y-4"
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-subtle)',

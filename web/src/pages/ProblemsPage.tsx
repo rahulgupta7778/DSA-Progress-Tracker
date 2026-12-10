@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   AlignJustify,
   ArrowUpDown,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -320,6 +321,9 @@ export function ProblemsPage() {
 
   const handleChangeStatus = useCallback(
     (id: ProblemId, nextStatus: ProblemStatus) => {
+      if (nextStatus === 'Done') {
+        setRecentlyDoneId(id);
+      }
       const targetProblem = masterProblems.find((p) => p.problemId === id);
       if (targetProblem) {
         const detected = detectCompletionMilestone(
@@ -330,7 +334,6 @@ export function ProblemsPage() {
         );
         if (detected) {
           setMilestone(detected);
-          setRecentlyDoneId(id);
         }
       }
       void updateProblemStatus(id, nextStatus);
@@ -566,7 +569,7 @@ export function ProblemsPage() {
                 key={chip.key}
                 type="button"
                 onClick={chip.onClear}
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer transition-opacity hover:opacity-80"
+                className="animate-dsa-pop dsa-btn-tactile inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer hover:opacity-85"
                 style={{
                   backgroundColor: 'var(--accent-container)',
                   color: 'var(--accent-on-container)',
@@ -848,21 +851,31 @@ const ProblemTableRow = React.memo(function ProblemTableRow({
       </td>
 
       <td className={`${cellPad} align-middle`}>
-        <select
-          aria-label={`Status for ${problem.problemName}`}
-          value={status}
-          onChange={(e) => onChangeStatus(problem.problemId, e.target.value as ProblemStatus)}
-          className={`w-full rounded-lg border px-2.5 text-xs font-medium focus:outline-none cursor-pointer transition-colors ${
-            compact ? 'py-1' : 'py-1.5'
-          }`}
-          style={statusSelectStyle(status)}
-        >
-          {PROBLEM_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-1.5">
+          {status === 'Done' && (
+            <CheckCircle2
+              key={`done-${problem.problemId}-${justCompleted ? 'pop' : 'idle'}`}
+              className={`h-4 w-4 shrink-0 ${justCompleted ? 'animate-dsa-pop' : ''}`}
+              style={{ color: 'var(--status-done-fg)' }}
+              aria-hidden="true"
+            />
+          )}
+          <select
+            aria-label={`Status for ${problem.problemName}`}
+            value={status}
+            onChange={(e) => onChangeStatus(problem.problemId, e.target.value as ProblemStatus)}
+            className={`w-full rounded-lg border px-2.5 text-xs font-medium focus:outline-none cursor-pointer transition-colors ${
+              compact ? 'py-1' : 'py-1.5'
+            }`}
+            style={statusSelectStyle(status)}
+          >
+            {PROBLEM_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
       </td>
 
       <td className={`${cellPad} align-middle`}>

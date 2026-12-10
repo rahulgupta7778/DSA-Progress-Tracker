@@ -1,10 +1,12 @@
 package com.example.dsatracker.ui.navigation
 
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -193,10 +195,56 @@ fun DsaTrackerNavHost(
                         navController = navController,
                         startDestination = ScreenRoutes.ROUTE_SPLASH,
                         modifier = Modifier.fillMaxSize(),
-                        enterTransition = { fadeIn(animationSpec = tween(180)) },
-                        exitTransition = { fadeOut(animationSpec = tween(140)) },
-                        popEnterTransition = { EnterTransition.None },
-                        popExitTransition = { ExitTransition.None },
+                        enterTransition = {
+                            val targetRoute = targetState.destination.route
+                            val isDetailPush = targetRoute != null &&
+                                targetRoute !in MainNavDestination.mainRoutes &&
+                                targetRoute != ScreenRoutes.ROUTE_SPLASH &&
+                                targetRoute != ScreenRoutes.ROUTE_ACCOUNT_CREATION
+                            if (isDetailPush) {
+                                fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(
+                                        animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                        initialOffsetX = { it / 5 },
+                                    )
+                            } else {
+                                fadeIn(animationSpec = tween(210, easing = FastOutSlowInEasing)) +
+                                    slideInVertically(
+                                        animationSpec = tween(210, easing = FastOutSlowInEasing),
+                                        initialOffsetY = { it / 32 },
+                                    )
+                            }
+                        },
+                        exitTransition = {
+                            val targetRoute = targetState.destination.route
+                            val isDetailPush = targetRoute != null &&
+                                targetRoute !in MainNavDestination.mainRoutes &&
+                                targetRoute != ScreenRoutes.ROUTE_SPLASH &&
+                                targetRoute != ScreenRoutes.ROUTE_ACCOUNT_CREATION
+                            if (isDetailPush) {
+                                fadeOut(animationSpec = tween(180)) +
+                                    slideOutHorizontally(
+                                        animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                        targetOffsetX = { -it / 10 },
+                                    )
+                            } else {
+                                fadeOut(animationSpec = tween(150))
+                            }
+                        },
+                        popEnterTransition = {
+                            fadeIn(animationSpec = tween(210, easing = FastOutSlowInEasing)) +
+                                slideInHorizontally(
+                                    animationSpec = tween(230, easing = FastOutSlowInEasing),
+                                    initialOffsetX = { -it / 8 },
+                                )
+                        },
+                        popExitTransition = {
+                            fadeOut(animationSpec = tween(180)) +
+                                slideOutHorizontally(
+                                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                    targetOffsetX = { it / 5 },
+                                )
+                        },
                     ) {
                     composable(ScreenRoutes.ROUTE_SPLASH) {
                         SplashScreen()

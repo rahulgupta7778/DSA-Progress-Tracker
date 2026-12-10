@@ -138,6 +138,14 @@ private val DsaDarkColorScheme = darkColorScheme(
 )
 
 @Composable
+private fun animatedColor(target: Color, label: String): Color =
+    androidx.compose.animation.animateColorAsState(
+        targetValue = target,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 260),
+        label = label,
+    ).value
+
+@Composable
 fun DsaTrackerTheme(
     themePreference: ThemePreference = ThemePreference.SYSTEM,
     content: @Composable () -> Unit,
@@ -148,7 +156,23 @@ fun DsaTrackerTheme(
         ThemePreference.DARK -> true
     }
 
-    val colorScheme = if (useDarkTheme) DsaDarkColorScheme else DsaLightColorScheme
+    val targetScheme = if (useDarkTheme) DsaDarkColorScheme else DsaLightColorScheme
+    val colorScheme = targetScheme.copy(
+        primary = animatedColor(targetScheme.primary, "theme_primary"),
+        primaryContainer = animatedColor(targetScheme.primaryContainer, "theme_primary_container"),
+        onPrimaryContainer = animatedColor(targetScheme.onPrimaryContainer, "theme_on_primary_container"),
+        background = animatedColor(targetScheme.background, "theme_background"),
+        onBackground = animatedColor(targetScheme.onBackground, "theme_on_background"),
+        surface = animatedColor(targetScheme.surface, "theme_surface"),
+        onSurface = animatedColor(targetScheme.onSurface, "theme_on_surface"),
+        surfaceVariant = animatedColor(targetScheme.surfaceVariant, "theme_surface_variant"),
+        onSurfaceVariant = animatedColor(targetScheme.onSurfaceVariant, "theme_on_surface_variant"),
+        surfaceContainerLow = animatedColor(targetScheme.surfaceContainerLow, "theme_surface_low"),
+        surfaceContainer = animatedColor(targetScheme.surfaceContainer, "theme_surface_container"),
+        surfaceContainerHigh = animatedColor(targetScheme.surfaceContainerHigh, "theme_surface_high"),
+        outline = animatedColor(targetScheme.outline, "theme_outline"),
+        outlineVariant = animatedColor(targetScheme.outlineVariant, "theme_outline_variant"),
+    )
     val statusColors = if (useDarkTheme) DarkDsaStatusColors else LightDsaStatusColors
 
     val view = LocalView.current

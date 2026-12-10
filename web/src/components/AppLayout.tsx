@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   BookmarkCheck,
   HardDriveDownload,
@@ -41,6 +41,7 @@ export function AppLayout() {
   } = useApp();
   const { mode, cycleMode } = useTheme();
   const { release: androidRelease, hasUnseenUpdate } = useAndroidRelease();
+  const location = useLocation();
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [logoutModal, setLogoutModal] = useState<LogoutPreflightSummary | null>(null);
@@ -129,7 +130,11 @@ export function AppLayout() {
               key={item.to}
               to={item.to}
               onClick={onNavigate}
-              className="flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors"
+              className={({ isActive }) =>
+                `group relative flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200 ${
+                  isActive ? '' : 'hover:bg-[var(--bg-surface-subtle)]'
+                }`
+              }
               style={({ isActive }) =>
                 isActive
                   ? {
@@ -141,20 +146,37 @@ export function AppLayout() {
                     }
               }
             >
-              <span className="flex items-center gap-2.5">
-                <Icon className="h-4 w-4 shrink-0" />
-                {item.label}
-              </span>
-              {item.badge && (
-                <span
-                  className="rounded-full px-2 py-0.5 text-[11px] font-mono-code font-medium"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-secondary)',
-                  }}
-                >
-                  {item.badge}
-                </span>
+              {({ isActive }) => (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] rounded-r-full transition-all duration-200"
+                    style={{
+                      height: isActive ? '20px' : '0px',
+                      opacity: isActive ? 1 : 0,
+                      backgroundColor: 'var(--accent-primary)',
+                    }}
+                  />
+                  <span className="flex items-center gap-2.5">
+                    <Icon
+                      className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                        isActive ? 'scale-105' : 'group-hover:scale-105'
+                      }`}
+                    />
+                    {item.label}
+                  </span>
+                  {item.badge && (
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[11px] font-mono-code font-medium transition-colors duration-200"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </>
               )}
             </NavLink>
           );
@@ -191,7 +213,7 @@ export function AppLayout() {
         <button
           type="button"
           onClick={cycleMode}
-          className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer"
+          className="dsa-btn-tactile flex w-full items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer"
           style={{
             borderColor: 'var(--border-subtle)',
             backgroundColor: 'var(--bg-surface-subtle)',
@@ -199,7 +221,7 @@ export function AppLayout() {
           }}
         >
           <span className="inline-flex items-center gap-2">
-            <ThemeIcon className="h-3.5 w-3.5" />
+            <ThemeIcon key={mode} className="h-3.5 w-3.5 animate-dsa-pop" />
             Theme
           </span>
           <span style={{ color: 'var(--text-secondary)' }}>{themeLabel}</span>
@@ -208,7 +230,7 @@ export function AppLayout() {
         <button
           type="button"
           onClick={() => void openLogoutModal()}
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer"
+          className="dsa-btn-tactile flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer"
           style={{ color: 'var(--status-error-fg)' }}
         >
           <LogOut className="h-3.5 w-3.5" />
@@ -226,10 +248,10 @@ export function AppLayout() {
   );
 
   return (
-    <div className="flex min-h-screen" style={{ backgroundColor: 'var(--bg-canvas)' }}>
+    <div className="dsa-surface-smooth flex min-h-screen" style={{ backgroundColor: 'var(--bg-canvas)' }}>
       {/* Desktop sidebar */}
       <aside
-        className="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col border-r"
+        className="dsa-surface-smooth hidden lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col border-r"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-subtle)',
@@ -241,11 +263,11 @@ export function AppLayout() {
       {/* Mobile slide-over nav */}
       {mobileNavOpen && (
         <div
-          className="fixed inset-0 z-50 flex lg:hidden bg-black/40"
+          className="animate-backdrop-in fixed inset-0 z-50 flex lg:hidden bg-black/40 backdrop-blur-[1px]"
           onClick={() => setMobileNavOpen(false)}
         >
           <div
-            className="relative flex w-72 max-w-[85vw] flex-col border-r shadow-xl"
+            className="animate-drawer-left relative flex w-72 max-w-[85vw] flex-col border-r shadow-xl"
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-subtle)',
@@ -270,7 +292,7 @@ export function AppLayout() {
       <div className="flex flex-1 flex-col lg:pl-64 min-w-0">
         {/* Top bar */}
         <header
-          className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b px-4 py-3 sm:px-6"
+          className="dsa-surface-smooth sticky top-0 z-30 flex items-center justify-between gap-4 border-b px-4 py-3 sm:px-6"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
@@ -342,21 +364,23 @@ export function AppLayout() {
 
           <AndroidUpdateBanner />
 
-          <Outlet />
+          <div key={location.pathname} className="animate-page-enter">
+            <Outlet />
+          </div>
         </main>
       </div>
 
       {/* Safe Logout Confirmation Modal */}
       {logoutModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
           onClick={() => !logoutBusy && setLogoutModal(null)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="logout-confirm-title"
         >
           <div
-            className="w-full max-w-md rounded-2xl border p-6 shadow-xl space-y-4"
+            className="animate-modal-in w-full max-w-md rounded-2xl border p-6 shadow-xl space-y-4"
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-subtle)',

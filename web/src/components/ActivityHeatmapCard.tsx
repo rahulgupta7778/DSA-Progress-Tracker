@@ -8,6 +8,7 @@ import {
 } from '../domain/activityHeatmap';
 import type { ProblemId } from '../domain/bigintJson';
 import type { UserProgressRecord } from '../domain/models';
+import { AnimatedNumber } from './MotionPrimitives';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -63,7 +64,7 @@ export function ActivityHeatmapCard({
 
   return (
     <section
-      className="rounded-2xl border p-6 space-y-5"
+      className="dsa-surface-smooth rounded-2xl border p-6 space-y-5"
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderColor: 'var(--border-subtle)',
@@ -102,7 +103,7 @@ export function ActivityHeatmapCard({
       {/* Consistency KPIs */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div
-          className="rounded-xl p-3 space-y-1"
+          className="dsa-card-interactive rounded-xl border border-transparent p-3 space-y-1"
           style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
         >
           <div className="flex items-center gap-1.5 text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
@@ -110,7 +111,7 @@ export function ActivityHeatmapCard({
             Current Streak
           </div>
           <div className="text-xl font-bold font-mono-code">
-            {summary.currentStreakDays}
+            <AnimatedNumber value={summary.currentStreakDays} />
             <span className="ml-1 text-xs font-normal" style={{ color: 'var(--text-secondary)' }}>
               {summary.currentStreakDays === 1 ? 'day' : 'days'}
             </span>
@@ -118,7 +119,7 @@ export function ActivityHeatmapCard({
         </div>
 
         <div
-          className="rounded-xl p-3 space-y-1"
+          className="dsa-card-interactive rounded-xl border border-transparent p-3 space-y-1"
           style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
         >
           <div className="flex items-center gap-1.5 text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
@@ -126,7 +127,7 @@ export function ActivityHeatmapCard({
             Longest Streak
           </div>
           <div className="text-xl font-bold font-mono-code">
-            {summary.longestStreakDays}
+            <AnimatedNumber value={summary.longestStreakDays} />
             <span className="ml-1 text-xs font-normal" style={{ color: 'var(--text-secondary)' }}>
               {summary.longestStreakDays === 1 ? 'day' : 'days'}
             </span>
@@ -134,7 +135,7 @@ export function ActivityHeatmapCard({
         </div>
 
         <div
-          className="rounded-xl p-3 space-y-1"
+          className="dsa-card-interactive rounded-xl border border-transparent p-3 space-y-1"
           style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
         >
           <div className="flex items-center gap-1.5 text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
@@ -142,7 +143,7 @@ export function ActivityHeatmapCard({
             Last 7 Days
           </div>
           <div className="text-xl font-bold font-mono-code">
-            {summary.solvedLast7Days}
+            <AnimatedNumber value={summary.solvedLast7Days} />
             <span className="ml-1 text-xs font-normal" style={{ color: 'var(--text-secondary)' }}>
               solved
             </span>
@@ -150,7 +151,7 @@ export function ActivityHeatmapCard({
         </div>
 
         <div
-          className="rounded-xl p-3 space-y-1"
+          className="dsa-card-interactive rounded-xl border border-transparent p-3 space-y-1"
           style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
         >
           <div className="flex items-center gap-1.5 text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
@@ -158,7 +159,7 @@ export function ActivityHeatmapCard({
             Active Days
           </div>
           <div className="text-xl font-bold font-mono-code">
-            {summary.totalActiveDays}
+            <AnimatedNumber value={summary.totalActiveDays} />
             <span className="ml-1 text-xs font-normal" style={{ color: 'var(--text-secondary)' }}>
               total
             </span>
@@ -195,13 +196,14 @@ export function ActivityHeatmapCard({
             {/* Week columns */}
             {summary.weeks.map((week) => (
               <div key={week.weekIndex} className="flex flex-col gap-1.5">
-                {week.days.map((cell) => {
+                {week.days.map((cell, dayIdx) => {
                   const isSelected = selectedCell?.dateIso === cell.dateIso;
                   const titleText = cell.isFuture
                     ? ''
                     : cell.count === 0
                       ? `No problems solved on ${formatReadableDateIso(cell.dateIso)}`
                       : `${cell.count} problem${cell.count === 1 ? '' : 's'} solved on ${formatReadableDateIso(cell.dateIso)}`;
+                  const waveDelayMs = Math.min(week.weekIndex * 14 + dayIdx * 12, 340);
 
                   return (
                     <button
@@ -212,9 +214,11 @@ export function ActivityHeatmapCard({
                       aria-label={titleText || undefined}
                       onClick={() => !cell.isFuture && setSelectedCell(cell)}
                       onMouseEnter={() => !cell.isFuture && setSelectedCell(cell)}
-                      className="h-3.5 w-3.5 rounded-[3px] transition-transform focus:outline-none cursor-pointer disabled:cursor-default"
+                      className="dsa-heatmap-cell-btn animate-heatmap-cell relative h-3.5 w-3.5 rounded-[3px] focus:outline-none cursor-pointer disabled:cursor-default"
                       style={{
                         ...getIntensityCellStyle(cell.intensity, cell.isFuture),
+                        animationDelay: `${waveDelayMs}ms`,
+                        transform: isSelected ? 'scale(1.24)' : undefined,
                         outline:
                           isSelected || cell.isToday
                             ? '1.5px solid var(--accent-primary)'
@@ -232,7 +236,10 @@ export function ActivityHeatmapCard({
 
       {/* Interactive footer / empty-state note */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
-        <span>
+        <span
+          key={selectedCell?.dateIso ?? 'default'}
+          className={selectedCell ? 'animate-page-enter' : undefined}
+        >
           {selectedCell
             ? selectedCell.count === 0
               ? `No problems marked Done on ${formatReadableDateIso(selectedCell.dateIso)}.`
@@ -243,7 +250,7 @@ export function ActivityHeatmapCard({
         </span>
         {summary.solvedToday > 0 && (
           <span
-            className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+            className="animate-dsa-pop rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
             style={{
               backgroundColor: 'var(--status-done-bg)',
               color: 'var(--status-done-fg)',

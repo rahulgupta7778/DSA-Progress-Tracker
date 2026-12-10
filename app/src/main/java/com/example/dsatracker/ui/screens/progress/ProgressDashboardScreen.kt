@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Insights
@@ -32,6 +32,7 @@ import com.example.dsatracker.ui.components.ActivityHeatmapCard
 import com.example.dsatracker.ui.components.EmptyStatePanel
 import com.example.dsatracker.ui.components.SectionHeader
 import com.example.dsatracker.ui.components.StatusPill
+import com.example.dsatracker.ui.components.staggeredEntrance
 
 @Composable
 fun ProgressDashboardScreen(
@@ -137,12 +138,18 @@ fun ProgressDashboardScreen(
 
                     // Section 1: Overall Progress
                     item(key = "section_overall_progress") {
-                        OverallProgressCard(analytics = state.analytics)
+                        OverallProgressCard(
+                            analytics = state.analytics,
+                            modifier = Modifier.staggeredEntrance(index = 0, key = "progress_overall"),
+                        )
                     }
 
                     // Section 1b: Daily Activity Heatmap & Consistency Tracker
                     item(key = "section_activity_heatmap") {
-                        ActivityHeatmapCard(summary = state.analytics.activityConsistency)
+                        ActivityHeatmapCard(
+                            summary = state.analytics.activityConsistency,
+                            modifier = Modifier.staggeredEntrance(index = 1, key = "progress_heatmap"),
+                        )
                     }
 
                     // Section 2: Status Distribution
@@ -157,6 +164,7 @@ fun ProgressDashboardScreen(
                         StatusDistributionCard(
                             distribution = state.analytics.statusDistribution,
                             totalProblems = state.analytics.totalProblems,
+                            modifier = Modifier.staggeredEntrance(index = 2, key = "progress_status"),
                         )
                     }
 
@@ -180,6 +188,7 @@ fun ProgressDashboardScreen(
                         item(key = "section_platform_progress") {
                             PlatformProgressCard(
                                 platforms = state.analytics.platformProgress,
+                                modifier = Modifier.staggeredEntrance(index = 3, key = "progress_platform"),
                             )
                         }
                     }
@@ -200,13 +209,19 @@ fun ProgressDashboardScreen(
                         )
                     }
 
-                    items(
+                    itemsIndexed(
                         items = state.analytics.phaseProgress,
-                        key = { phase -> "progress_phase_${phase.phaseIndex}_${phase.phaseName}" },
-                    ) { phase ->
+                        key = { _, phase -> "progress_phase_${phase.phaseIndex}_${phase.phaseName}" },
+                    ) { index, phase ->
                         PhaseProgressCard(
                             phase = phase,
                             onClick = { onOpenPhase(phase.phaseName) },
+                            modifier = Modifier.staggeredEntrance(
+                                index = index,
+                                maxStaggerIndex = 6,
+                                staggerStepMillis = 28L,
+                                key = "progress_phase_anim_${phase.phaseIndex}",
+                            ),
                         )
                     }
 

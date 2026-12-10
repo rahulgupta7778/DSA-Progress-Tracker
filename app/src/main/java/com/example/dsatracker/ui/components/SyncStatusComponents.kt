@@ -1,5 +1,12 @@
 package com.example.dsatracker.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudDone
@@ -22,7 +30,6 @@ import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,11 +37,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -106,34 +115,68 @@ private fun syncVisualSpecFor(status: SyncStatus): SyncVisualSpec {
  * Compact header pill showing the active cloud synchronization state.
  */
 @Composable
+private fun rememberSyncSpinDegrees(isSyncing: Boolean): Float {
+    if (!isSyncing) return 0f
+    val transition = rememberInfiniteTransition(label = "sync_spin")
+    val degrees by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "sync_spin_angle",
+    )
+    return degrees
+}
+
+@Composable
+private fun rememberSyncPulseAlpha(active: Boolean): Float {
+    if (!active) return 1f
+    val transition = rememberInfiniteTransition(label = "sync_live_pulse")
+    val alpha by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "sync_live_pulse_alpha",
+    )
+    return alpha
+}
+
+@Composable
 fun SyncStatusBadge(
     snapshot: SyncStatusSnapshot,
     modifier: Modifier = Modifier,
 ) {
     val spec = syncVisualSpecFor(snapshot.status)
+    val isSyncing = snapshot.status == SyncStatus.SYNCING
+    val spinDegrees = rememberSyncSpinDegrees(isSyncing)
+    val livePulseAlpha = rememberSyncPulseAlpha(snapshot.status == SyncStatus.SYNCED)
+    val containerColor by animateColorAsState(
+        targetValue = spec.containerColor,
+        animationSpec = tween(220),
+        label = "sync_badge_bg",
+    )
 
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(spec.containerColor)
+            .background(containerColor)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        if (snapshot.status == SyncStatus.SYNCING) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(12.dp),
-                strokeWidth = 1.75.dp,
-                color = spec.contentColor,
-            )
-        } else {
-            Icon(
-                imageVector = spec.icon,
-                contentDescription = null,
-                tint = spec.contentColor,
-                modifier = Modifier.size(14.dp),
-            )
-        }
+        Icon(
+            imageVector = if (isSyncing) Icons.Outlined.Sync else spec.icon,
+            contentDescription = null,
+            tint = spec.contentColor,
+            modifier = Modifier
+                .size(14.dp)
+                .graphicsLayer { rotationZ = spinDegrees },
+        )
         Text(
             text = stringResource(spec.labelResId),
             style = MaterialTheme.typography.labelSmall,
@@ -141,6 +184,15 @@ fun SyncStatusBadge(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (snapshot.status == SyncStatus.SYNCED) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .graphicsLayer { alpha = livePulseAlpha }
+                    .clip(CircleShape)
+                    .background(spec.contentColor),
+            )
+        }
     }
 }
 
@@ -159,6 +211,12 @@ fun SyncStatusCard(
 ) {
     val spec = syncVisualSpecFor(snapshot.status)
     val isSyncing = snapshot.status == SyncStatus.SYNCING
+    val spinDegrees = rememberSyncSpinDegrees(isSyncing)
+    val iconContainerColor by animateColorAsState(
+        targetValue = spec.containerColor,
+        animationSpec = tween(220),
+        label = "sync_card_icon_bg",
+    )
     val formattedLastSync = remember(snapshot.lastSyncedAtMillis) {
         snapshot.lastSyncedAtMillis?.let { formatSyncTimestamp(it) }
     }
@@ -180,23 +238,17 @@ fun SyncStatusCard(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(MaterialTheme.shapes.small)
-                        .background(spec.containerColor),
+                        .background(iconContainerColor),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (isSyncing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = spec.contentColor,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = spec.icon,
-                            contentDescription = null,
-                            tint = spec.contentColor,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = if (isSyncing) Icons.Outlined.Sync else spec.icon,
+                        contentDescription = null,
+                        tint = spec.contentColor,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .graphicsLayer { rotationZ = spinDegrees },
+                    )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -261,7 +313,9 @@ fun SyncStatusCard(
                 Icon(
                     imageVector = Icons.Outlined.Sync,
                     contentDescription = stringResource(R.string.cd_sync_now),
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier
+                        .size(16.dp)
+                        .graphicsLayer { rotationZ = spinDegrees },
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(

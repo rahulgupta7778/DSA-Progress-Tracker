@@ -1,5 +1,16 @@
 package com.example.dsatracker.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -46,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.dsatracker.domain.model.ActivityConsistencySummary
 import com.example.dsatracker.domain.model.ActivityHeatmapCell
+import kotlinx.coroutines.delay
 
 @Composable
 fun ActivityHeatmapCard(
@@ -100,6 +113,11 @@ fun ActivityHeatmapCard(
         Spacer(modifier = Modifier.height(16.dp))
 
         // 4 Compact Consistency KPIs (2x2 grid for clean readability on all phone widths)
+        val animatedCurrentStreak = rememberAnimatedInt(summary.currentStreakDays)
+        val animatedLongestStreak = rememberAnimatedInt(summary.longestStreakDays)
+        val animatedLast7 = rememberAnimatedInt(summary.solvedLast7Days)
+        val animatedActiveDays = rememberAnimatedInt(summary.totalActiveDays)
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -107,7 +125,7 @@ fun ActivityHeatmapCard(
             ConsistencyMetricTile(
                 icon = Icons.Outlined.LocalFireDepartment,
                 label = stringResource(R.string.activity_metric_current_streak),
-                value = formatDayCount(summary.currentStreakDays),
+                value = formatDayCount(animatedCurrentStreak),
                 caption = if (summary.solvedToday > 0) {
                     stringResource(R.string.activity_metric_solved_today, summary.solvedToday)
                 } else {
@@ -121,7 +139,7 @@ fun ActivityHeatmapCard(
             ConsistencyMetricTile(
                 icon = Icons.Outlined.WorkspacePremium,
                 label = stringResource(R.string.activity_metric_longest_streak),
-                value = formatDayCount(summary.longestStreakDays),
+                value = formatDayCount(animatedLongestStreak),
                 caption = summary.bestDay?.let { best ->
                     stringResource(R.string.activity_metric_best_day, best.count)
                 } ?: stringResource(R.string.activity_metric_no_peak),
@@ -141,7 +159,7 @@ fun ActivityHeatmapCard(
             ConsistencyMetricTile(
                 icon = Icons.Outlined.TrendingUp,
                 label = stringResource(R.string.activity_metric_last_7_days),
-                value = summary.solvedLast7Days.toString(),
+                value = animatedLast7.toString(),
                 caption = stringResource(R.string.activity_metric_done_problems),
                 accent = false,
                 modifier = Modifier
@@ -151,7 +169,7 @@ fun ActivityHeatmapCard(
             ConsistencyMetricTile(
                 icon = Icons.Outlined.CalendarMonth,
                 label = stringResource(R.string.activity_metric_active_days),
-                value = summary.totalActiveDays.toString(),
+                value = animatedActiveDays.toString(),
                 caption = stringResource(R.string.activity_metric_all_time),
                 accent = false,
                 modifier = Modifier
@@ -222,8 +240,22 @@ fun ActivityHeatmapCard(
                         .testTag("activity_heatmap_grid"),
                     horizontalArrangement = Arrangement.spacedBy(cellGap),
                 ) {
-                    summary.weeks.forEach { week ->
+                    summary.weeks.forEachIndexed { weekIdx, week ->
+                        val weekReveal = remember(summary.weeks.size, weekIdx) { Animatable(0f) }
+                        LaunchedEffect(summary.weeks.size, weekIdx) {
+                            delay((weekIdx * 16L).coerceAtMost(240L))
+                            weekReveal.animateTo(
+                                targetValue = 1f,
+                                animationSpec = tween(240, easing = FastOutSlowInEasing),
+                            )
+                        }
                         Column(
+                            modifier = Modifier.graphicsLayer {
+                                alpha = weekReveal.value
+                                val s = 0.86f + (0.14f * weekReveal.value)
+                                scaleX = s
+                                scaleY = s
+                            },
                             verticalArrangement = Arrangement.spacedBy(cellGap),
                             horizontalAlignment = Alignment.Start,
                         ) {
@@ -247,6 +279,14 @@ fun ActivityHeatmapCard(
 
                             week.days.forEach { cell ->
                                 val isSelected = selectedCell?.dateKey == cell.dateKey
+                                val cellScale by animateFloatAsState(
+                                    targetValue = if (isSelected) 1.24f else 1f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMedium,
+                                    ),
+                                    label = "heatmap_cell_scale_${cell.dateKey}",
+                                )
                                 val fillColor = heatmapCellColor(
                                     intensityLevel = cell.intensityLevel,
                                     isFuture = cell.isFuture,
@@ -265,6 +305,10 @@ fun ActivityHeatmapCard(
                                 Box(
                                     modifier = Modifier
                                         .size(cellSize)
+                                        .graphicsLayer {
+                                            scaleX = cellScale
+                                            scaleY = cellScale
+                                        }
                                         .clip(RoundedCornerShape(3.dp))
                                         .background(fillColor)
                                         .then(
@@ -296,24 +340,33 @@ fun ActivityHeatmapCard(
             )
             Spacer(modifier = Modifier.height(10.dp))
 
-            val footerText = selectedCell?.let { cell ->
-                if (cell.count == 1) {
-                    stringResource(R.string.activity_heatmap_selected_single, cell.displayDate)
-                } else {
-                    stringResource(R.string.activity_heatmap_selected_plural, cell.displayDate, cell.count)
-                }
-            } ?: stringResource(R.string.activity_heatmap_tap_hint)
-
-            Text(
-                text = footerText,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (selectedCell != null) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+            AnimatedContent(
+                targetState = selectedCell,
+                transitionSpec = {
+                    (fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 3 })
+                        .togetherWith(fadeOut(tween(120)))
                 },
-                modifier = Modifier.testTag("activity_heatmap_footer"),
-            )
+                label = "activity_heatmap_footer_transition",
+            ) { activeCell ->
+                val footerText = activeCell?.let { cell ->
+                    if (cell.count == 1) {
+                        stringResource(R.string.activity_heatmap_selected_single, cell.displayDate)
+                    } else {
+                        stringResource(R.string.activity_heatmap_selected_plural, cell.displayDate, cell.count)
+                    }
+                } ?: stringResource(R.string.activity_heatmap_tap_hint)
+
+                Text(
+                    text = footerText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (activeCell != null) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.testTag("activity_heatmap_footer"),
+                )
+            }
         }
     }
 }

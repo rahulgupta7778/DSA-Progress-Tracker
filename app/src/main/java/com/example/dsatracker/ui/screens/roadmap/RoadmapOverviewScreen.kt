@@ -3,6 +3,7 @@ package com.example.dsatracker.ui.screens.roadmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +59,8 @@ import com.example.dsatracker.domain.model.MasterProblem
 import com.example.dsatracker.domain.model.RoadmapPhaseSummary
 import com.example.dsatracker.domain.model.RoadmapTopicSummary
 import com.example.dsatracker.ui.components.EmptyStatePanel
+import com.example.dsatracker.ui.components.pressSpringScale
+import com.example.dsatracker.ui.components.staggeredEntrance
 import com.example.dsatracker.ui.theme.MonoFontFamily
 import kotlinx.coroutines.launch
 
@@ -315,14 +318,20 @@ fun RoadmapOverviewScreen(
                             }
                         }
                     } else {
-                        items(
+                        itemsIndexed(
                             items = uiState.phases,
-                            key = { phase -> "phase_${phase.phaseIndex}_${phase.phaseName}" },
-                        ) { phase ->
+                            key = { _, phase -> "phase_${phase.phaseIndex}_${phase.phaseName}" },
+                        ) { index, phase ->
                             PhaseOverviewCard(
                                 phase = phase,
                                 onOpenPhase = { onOpenPhase(phase.phaseName) },
                                 onOpenTopic = { topic -> onOpenTopic(phase.phaseName, topic.topicName) },
+                                modifier = Modifier.staggeredEntrance(
+                                    index = index,
+                                    maxStaggerIndex = 7,
+                                    staggerStepMillis = 32L,
+                                    key = "phase_card_anim_${phase.phaseIndex}",
+                                ),
                             )
                         }
                     }
@@ -409,9 +418,10 @@ private fun PhaseOverviewCard(
     phase: RoadmapPhaseSummary,
     onOpenPhase: () -> Unit,
     onOpenTopic: (RoadmapTopicSummary) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("phase_card_${phase.phaseIndex}"),
         shape = MaterialTheme.shapes.medium,
@@ -504,10 +514,13 @@ private fun TopicQuickChip(
     topic: RoadmapTopicSummary,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         modifier = Modifier
             .heightIn(min = 48.dp)
+            .pressSpringScale(interactionSource, pressedScale = 0.96f)
             .testTag("overview_topic_chip_${topic.topicName}"),
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,

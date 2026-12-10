@@ -1,17 +1,21 @@
 package com.example.dsatracker.ui.screens.dashboard
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,6 +101,10 @@ import com.example.dsatracker.ui.components.StatusPill
 import com.example.dsatracker.ui.components.SyncStatusBadge
 import com.example.dsatracker.ui.components.SyncStatusCard
 import com.example.dsatracker.ui.components.openTrustedReleaseUrl
+import com.example.dsatracker.ui.components.pressSpringScale
+import com.example.dsatracker.ui.components.rememberAnimatedInt
+import com.example.dsatracker.ui.components.rememberAnimatedProgress
+import com.example.dsatracker.ui.components.staggeredEntrance
 import com.example.dsatracker.ui.screens.progress.PlatformProgressCard
 import com.example.dsatracker.ui.screens.roadmap.DifficultyBadge
 import com.example.dsatracker.ui.screens.roadmap.ExternalLinkLauncher
@@ -304,19 +312,35 @@ private fun DashboardContent(
             HeroProgressCard(
                 summary = summary,
                 currentStreakDays = activityConsistency.currentStreakDays,
+                modifier = Modifier.staggeredEntrance(index = 0, key = "dash_hero"),
             )
         }
 
         if (isInitialized && upNextProblem != null) {
             item(key = "up_next_focus") {
-                UpNextFocusCard(
-                    upNext = upNextProblem,
-                    onOpenUrl = onOpenProblemUrl,
-                    onMarkDone = { onMarkUpNextDone(upNextProblem.problem) },
-                    onCardClick = onOpenProblemDetail?.let { openDetail ->
-                        { openDetail(upNextProblem.problem.problemId) }
+                AnimatedContent(
+                    targetState = upNextProblem,
+                    contentKey = { it.problem.problemId },
+                    transitionSpec = {
+                        (fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 6 })
+                            .togetherWith(
+                                fadeOut(tween(160)) +
+                                    slideOutHorizontally(tween(200)) { -it / 8 },
+                            )
                     },
-                )
+                    modifier = Modifier.staggeredEntrance(index = 1, key = "dash_up_next"),
+                    label = "up_next_problem_transition",
+                ) { targetUpNext ->
+                    UpNextFocusCard(
+                        upNext = targetUpNext,
+                        onOpenUrl = onOpenProblemUrl,
+                        onMarkDone = { onMarkUpNextDone(targetUpNext.problem) },
+                        onCardClick = onOpenProblemDetail?.let { openDetail ->
+                            { openDetail(targetUpNext.problem.problemId) }
+                        },
+                    )
+                }
             }
         } else if (isInitialized && summary.totalProblems > 0 && summary.remainingProblems == 0) {
             item(key = "up_next_all_done") {
@@ -325,13 +349,17 @@ private fun DashboardContent(
         }
 
         item(key = "metrics_row_primary") {
+            val animatedTotal = rememberAnimatedInt(if (isInitialized) summary.totalProblems else 0)
+            val animatedSolved = rememberAnimatedInt(if (isInitialized) summary.solvedProblems else 0)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .staggeredEntrance(index = 2, key = "dash_metrics_primary"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 MetricStatCard(
                     title = stringResource(R.string.metric_total_problems),
-                    value = if (isInitialized) summary.totalProblems.toString() else stringResource(R.string.metric_placeholder_value),
+                    value = if (isInitialized) animatedTotal.toString() else stringResource(R.string.metric_placeholder_value),
                     caption = if (isInitialized) {
                         stringResource(R.string.metric_caption_loaded)
                     } else {
@@ -344,7 +372,7 @@ private fun DashboardContent(
                 )
                 MetricStatCard(
                     title = stringResource(R.string.metric_solved_problems),
-                    value = if (isInitialized) summary.solvedProblems.toString() else stringResource(R.string.metric_placeholder_value),
+                    value = if (isInitialized) animatedSolved.toString() else stringResource(R.string.metric_placeholder_value),
                     caption = if (isInitialized && summary.solvedProblems > 0) {
                         stringResource(R.string.metric_caption_marked_done)
                     } else {
@@ -359,8 +387,11 @@ private fun DashboardContent(
         }
 
         item(key = "metrics_row_remaining") {
+            val animatedRemaining = rememberAnimatedInt(if (isInitialized) summary.remainingProblems else 0)
             DsaCard(
-                modifier = Modifier.testTag("metric_remaining_problems_card"),
+                modifier = Modifier
+                    .staggeredEntrance(index = 3, key = "dash_metrics_remaining")
+                    .testTag("metric_remaining_problems_card"),
                 contentPadding = 16.dp,
             ) {
                 Row(
@@ -405,7 +436,7 @@ private fun DashboardContent(
                         }
                     }
                     Text(
-                        text = if (isInitialized) summary.remainingProblems.toString() else stringResource(R.string.metric_placeholder_value),
+                        text = if (isInitialized) animatedRemaining.toString() else stringResource(R.string.metric_placeholder_value),
                         style = MetricNumberStyle,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -415,7 +446,10 @@ private fun DashboardContent(
 
         if (isInitialized) {
             item(key = "dashboard_activity_heatmap") {
-                ActivityHeatmapCard(summary = activityConsistency)
+                ActivityHeatmapCard(
+                    summary = activityConsistency,
+                    modifier = Modifier.staggeredEntrance(index = 4, key = "dash_heatmap"),
+                )
             }
         }
 
@@ -446,21 +480,31 @@ private fun DashboardContent(
 private fun HeroProgressCard(
     summary: DashboardSummary,
     currentStreakDays: Int,
+    modifier: Modifier = Modifier,
 ) {
     val isInitialized = summary.isRoadmapInitialized
     val statusColors = LocalDsaStatusColors.current
     val targetFraction = if (isInitialized) summary.completionFraction else 0f
-    val animatedFraction by animateFloatAsState(
-        targetValue = targetFraction,
-        animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing),
-        label = "hero_completion_ring",
+    val animatedFraction = rememberAnimatedProgress(
+        targetFraction = targetFraction,
+        durationMillis = 750,
     )
+    val animatedSolved = rememberAnimatedInt(if (isInitialized) summary.solvedProblems else 0)
+    val animatedRemaining = rememberAnimatedInt(if (isInitialized) summary.remainingProblems else 0)
+    val animatedStreak = rememberAnimatedInt(currentStreakDays)
     val percentLabel = if (isInitialized) {
-        ProgressPercentageFormatter.format(summary.completionFraction * 100.0)
+        ProgressPercentageFormatter.format(animatedFraction * 100.0)
     } else {
         stringResource(R.string.metric_placeholder_value)
     }
-    val ringDescription = stringResource(R.string.cd_overall_completion_ring, percentLabel)
+    val ringDescription = stringResource(
+        R.string.cd_overall_completion_ring,
+        if (isInitialized) {
+            ProgressPercentageFormatter.format(summary.completionFraction * 100.0)
+        } else {
+            stringResource(R.string.metric_placeholder_value)
+        },
+    )
 
     val heroGradient = Brush.linearGradient(
         colors = listOf(
@@ -470,7 +514,7 @@ private fun HeroProgressCard(
     )
 
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("overall_progress_card"),
         shape = MaterialTheme.shapes.medium,
@@ -563,7 +607,7 @@ private fun HeroProgressCard(
                     text = if (isInitialized) {
                         stringResource(
                             R.string.dashboard_hero_solved_ratio,
-                            summary.solvedProblems,
+                            animatedSolved,
                             summary.totalProblems,
                         )
                     } else {
@@ -581,7 +625,7 @@ private fun HeroProgressCard(
                     Text(
                         text = stringResource(
                             R.string.dashboard_hero_remaining_count,
-                            summary.remainingProblems,
+                            animatedRemaining,
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -617,7 +661,7 @@ private fun HeroProgressCard(
                         )
                         Text(
                             text = if (hasActiveStreak) {
-                                stringResource(R.string.dashboard_streak_days, currentStreakDays)
+                                stringResource(R.string.dashboard_streak_days, animatedStreak)
                             } else {
                                 stringResource(R.string.dashboard_streak_ready)
                             },
@@ -793,11 +837,14 @@ private fun UpNextFocusCard(
                     }
                 }
 
+                val markDoneInteraction = remember { MutableInteractionSource() }
                 Button(
                     onClick = onMarkDone,
+                    interactionSource = markDoneInteraction,
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
+                        .pressSpringScale(markDoneInteraction, pressedScale = 0.96f)
                         .testTag("up_next_mark_done_button"),
                     shape = MaterialTheme.shapes.small,
                     colors = ButtonDefaults.buttonColors(

@@ -1,8 +1,10 @@
 package com.example.dsatracker.ui.screens.roadmap
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -54,6 +57,8 @@ import com.example.dsatracker.domain.model.ProblemStatus
 import com.example.dsatracker.domain.model.RevisitStatus
 import com.example.dsatracker.ui.theme.LocalDsaStatusColors
 import com.example.dsatracker.ui.theme.MonoFontFamily
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Segmented view switcher toggling between the structured 9-phase Roadmap view
@@ -108,16 +113,24 @@ private fun ModeSegmentItem(
     testTag: String,
     modifier: Modifier = Modifier,
 ) {
-    val bgColor = if (selected) {
-        MaterialTheme.colorScheme.surface
-    } else {
-        Color.Transparent
-    }
-    val contentColor = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.surface
+        } else {
+            Color.Transparent
+        },
+        animationSpec = tween(durationMillis = 200),
+        label = "mode_segment_bg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(durationMillis = 200),
+        label = "mode_segment_fg",
+    )
 
     Surface(
         onClick = onClick,
@@ -226,28 +239,46 @@ fun LeetCodeProblemListRow(
     }
 
     val statusScale = remember(problem.problemId) { Animatable(1f) }
+    val doneFlashAlpha = remember(problem.problemId) { Animatable(0f) }
     var previousStatus by remember(problem.problemId) { mutableStateOf(status) }
 
     LaunchedEffect(status) {
         if (status == ProblemStatus.DONE && previousStatus != ProblemStatus.DONE) {
             statusScale.snapTo(1.28f)
-            statusScale.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-            )
+            doneFlashAlpha.snapTo(0.55f)
+            coroutineScope {
+                launch {
+                    statusScale.animateTo(
+                        targetValue = 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                    )
+                }
+                launch {
+                    doneFlashAlpha.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 680),
+                    )
+                }
+            }
         }
         previousStatus = status
     }
+
+    val animatedRowBg = lerp(
+        start = rowBg,
+        stop = statusColors.doneContainer,
+        fraction = doneFlashAlpha.value,
+    )
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .testTag("leetcode_problem_row_${problem.serialNo}"),
         shape = rowShape,
-        color = rowBg,
+        color = animatedRowBg,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {

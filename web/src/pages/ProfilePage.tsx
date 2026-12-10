@@ -121,10 +121,11 @@ export function ProfilePage() {
       {/* Account Overview + Sync Diagnostics */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section
-          className="rounded-2xl border p-6 space-y-4"
+          className="dsa-card-interactive animate-card-enter rounded-2xl border p-6 space-y-4"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
+            animationDelay: '30ms',
           }}
         >
           <div className="flex items-center gap-2">
@@ -140,10 +141,11 @@ export function ProfilePage() {
         </section>
 
         <section
-          className="rounded-2xl border p-6 space-y-4"
+          className="dsa-card-interactive animate-card-enter rounded-2xl border p-6 space-y-4"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
+            animationDelay: '80ms',
           }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -156,7 +158,7 @@ export function ProfilePage() {
               type="button"
               onClick={() => void syncNow(true)}
               disabled={syncStatus.isSyncing || !syncStatus.isOnline}
-              className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer disabled:opacity-45"
+              className="dsa-btn-tactile inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer disabled:opacity-45"
               style={{
                 borderColor: 'var(--border-strong)',
                 backgroundColor: 'var(--bg-surface-subtle)',
@@ -186,10 +188,11 @@ export function ProfilePage() {
       {/* Edit Username & Change Password */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section
-          className="rounded-2xl border p-6 space-y-4"
+          className="dsa-card-interactive animate-card-enter rounded-2xl border p-6 space-y-4"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
+            animationDelay: '130ms',
           }}
         >
           <h2 className="text-base font-semibold">Edit Username</h2>
@@ -256,10 +259,11 @@ export function ProfilePage() {
         </section>
 
         <section
-          className="rounded-2xl border p-6 space-y-4"
+          className="dsa-card-interactive animate-card-enter rounded-2xl border p-6 space-y-4"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
+            animationDelay: '180ms',
           }}
         >
           <div className="flex items-center gap-2">
@@ -376,7 +380,7 @@ export function ProfilePage() {
 
       {/* About Application */}
       <section
-        className="rounded-2xl border p-6 space-y-4"
+        className="dsa-surface-smooth rounded-2xl border p-6 space-y-4"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-subtle)',

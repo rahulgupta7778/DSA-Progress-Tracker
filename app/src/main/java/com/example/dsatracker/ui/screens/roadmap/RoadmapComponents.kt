@@ -1,8 +1,14 @@
 package com.example.dsatracker.ui.screens.roadmap
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,9 +45,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -58,6 +71,7 @@ import com.example.dsatracker.domain.model.MasterProblem
 import com.example.dsatracker.domain.model.PlatformIdentifier
 import com.example.dsatracker.domain.model.ProblemStatus
 import com.example.dsatracker.domain.model.RevisitStatus
+import com.example.dsatracker.ui.components.pressSpringScale
 import com.example.dsatracker.ui.theme.LocalDsaStatusColors
 import com.example.dsatracker.ui.theme.MonoFontFamily
 
@@ -355,6 +369,33 @@ fun ProblemStatusBadge(
         )
     }
 
+    val animatedBgColor by animateColorAsState(
+        targetValue = bgColor,
+        animationSpec = tween(durationMillis = 220),
+        label = "status_badge_bg",
+    )
+    val animatedTextColor by animateColorAsState(
+        targetValue = textColor,
+        animationSpec = tween(durationMillis = 220),
+        label = "status_badge_fg",
+    )
+    val badgeScale = remember { Animatable(1f) }
+    var previousStatus by remember { mutableStateOf(status) }
+
+    LaunchedEffect(status) {
+        if (status == ProblemStatus.DONE && previousStatus != ProblemStatus.DONE) {
+            badgeScale.snapTo(1.14f)
+            badgeScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            )
+        }
+        previousStatus = status
+    }
+
     val interactiveModifier = if (onClick != null) {
         modifier
             .heightIn(min = 48.dp)
@@ -376,8 +417,12 @@ fun ProblemStatusBadge(
         contentAlignment = Alignment.CenterStart,
     ) {
         Surface(
+            modifier = Modifier.graphicsLayer {
+                scaleX = badgeScale.value
+                scaleY = badgeScale.value
+            },
             shape = RoundedCornerShape(6.dp),
-            color = bgColor,
+            color = animatedBgColor,
             border = borderColor?.let { BorderStroke(1.dp, it) },
         ) {
             Row(
@@ -387,7 +432,7 @@ fun ProblemStatusBadge(
                 Text(
                     text = status.displayLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = textColor,
+                    color = animatedTextColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -396,7 +441,7 @@ fun ProblemStatusBadge(
                     Icon(
                         imageVector = Icons.Outlined.KeyboardArrowDown,
                         contentDescription = null,
-                        tint = textColor,
+                        tint = animatedTextColor,
                         modifier = Modifier.size(14.dp),
                     )
                 }
@@ -530,33 +575,49 @@ fun ProblemCard(
     onCardClick: (() -> Unit)? = null,
 ) {
     val validUrl = problem.problemUrl?.takeIf { PlatformIdentifier.isValidHttpUrl(it) }
-    val borderStroke = if (isHighlighted) {
-        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-    } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val statusColors = LocalDsaStatusColors.current
+    val doneFlashAlpha = remember(problem.problemId) { Animatable(0f) }
+    var previousStatus by remember(problem.problemId) { mutableStateOf(status) }
+
+    LaunchedEffect(status) {
+        if (status == ProblemStatus.DONE && previousStatus != ProblemStatus.DONE) {
+            doneFlashAlpha.snapTo(0.55f)
+            doneFlashAlpha.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 680),
+            )
+        }
+        previousStatus = status
     }
+
+    val cardColor = lerp(
+        start = MaterialTheme.colorScheme.surface,
+        stop = statusColors.doneContainer,
+        fraction = doneFlashAlpha.value,
+    )
+    val baseBorderColor = if (isHighlighted) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+    val animatedBorderColor = lerp(
+        start = baseBorderColor,
+        stop = statusColors.onDoneContainer,
+        fraction = doneFlashAlpha.value,
+    )
+    val borderStroke = BorderStroke(
+        width = if (isHighlighted || doneFlashAlpha.value > 0.1f) 1.5.dp else 1.dp,
+        color = animatedBorderColor,
+    )
     val serialLabel = if (problem.subSerialNo.isNotBlank()) {
         stringResource(R.string.roadmap_serial_with_sub, problem.serialNo, problem.subSerialNo)
     } else {
         stringResource(R.string.roadmap_serial_only, problem.serialNo)
     }
     val statusActionCd = stringResource(R.string.cd_update_problem_status, problem.problemName)
+    val interactionSource = remember { MutableInteractionSource() }
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (onCardClick != null) {
-                    Modifier.clickable(onClick = onCardClick)
-                } else {
-                    Modifier
-                },
-            )
-            .testTag("problem_card_${problem.serialNo}"),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = borderStroke,
-    ) {
+    val cardContent: @Composable () -> Unit = {
         Column(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
@@ -666,5 +727,30 @@ fun ProblemCard(
                 }
             }
         }
+    }
+
+    if (onCardClick != null) {
+        Surface(
+            onClick = onCardClick,
+            interactionSource = interactionSource,
+            modifier = modifier
+                .fillMaxWidth()
+                .pressSpringScale(interactionSource, pressedScale = 0.985f)
+                .testTag("problem_card_${problem.serialNo}"),
+            shape = MaterialTheme.shapes.medium,
+            color = cardColor,
+            border = borderStroke,
+            content = cardContent,
+        )
+    } else {
+        Surface(
+            modifier = modifier
+                .fillMaxWidth()
+                .testTag("problem_card_${problem.serialNo}"),
+            shape = MaterialTheme.shapes.medium,
+            color = cardColor,
+            border = borderStroke,
+            content = cardContent,
+        )
     }
 }
