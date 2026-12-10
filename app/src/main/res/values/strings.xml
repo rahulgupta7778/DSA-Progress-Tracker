@@ -490,7 +490,7 @@
     <string name="profile_section_badges">Badges &amp; Milestones</string>
     <string name="badges_vault_eyebrow">ACHIEVEMENT VAULT</string>
     <string name="badges_vault_title">Roadmap Badges</string>
-    <string name="badges_subtitle">Achieved medals shine in dark obsidian finish. Locked milestones stay dim with live progress until earned.</string>
+    <string name="badges_subtitle">Achieved medals shine in full metallic finish. Locked milestones stay dimmed with live progress until earned.</string>
     <string name="badges_total_earned">TOTAL EARNED</string>
     <string name="badges_milestones_short">MILESTONES</string>
     <string name="badges_phases_short">PHASES</string>
@@ -498,7 +498,7 @@
     <string name="badges_collection_progress">Overall Vault Completion</string>
     <string name="badges_closest_label">CLOSEST TO UNLOCK</string>
     <string name="badges_closest_ratio">%1$s (%2$d/%3$d)</string>
-    <string name="badges_zero_unlocked_hint">No badges achieved yet. Mark problems as Done to unlock your first dark medal.</string>
+    <string name="badges_zero_unlocked_hint">No badges achieved yet. Mark problems as Done to unlock your first medal.</string>
     <string name="badges_empty_no_roadmap">Roadmap badges will appear once master problems load.</string>
     <string name="badges_empty_filtered_unlocked">No badges achieved in this category yet.</string>
     <string name="badges_empty_filtered_in_progress">Every badge in this category is already achieved!</string>

@@ -10,12 +10,9 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useTheme } from '../context/ThemeContext';
 import type { BadgeCategory, BadgeProgress } from '../domain/badges';
-import {
-  BadgeMedalSvg,
-  getTierBorderHex,
-  getTierGlowRgba,
-} from '../components/BadgeMedalSvg';
+import { BadgeMedalSvg, getTierVisual } from '../components/BadgeMedalSvg';
 
 type CategoryFilter = 'ALL' | BadgeCategory;
 type StatusFilter = 'ALL' | 'ACHIEVED' | 'LOCKED';
@@ -26,6 +23,8 @@ function getCategoryLabel(category: BadgeCategory): string {
 
 export function BadgesPage() {
   const { badgeSummary } = useApp();
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
   const navigate = useNavigate();
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('ALL');
@@ -79,63 +78,138 @@ export function BadgesPage() {
 
   return (
     <div className="space-y-6" data-testid="badges-page">
-      {/* Dark Premium Showcase Header */}
+      {/* Theme-Native Showcase Header */}
       <section
-        className="relative overflow-hidden rounded-3xl border p-6 sm:p-7 text-slate-100"
-        style={{
-          background: 'linear-gradient(135deg, #090F1E 0%, #101B33 55%, #0D1629 100%)',
-          borderColor: 'rgba(59, 130, 246, 0.28)',
-        }}
+        className="relative overflow-hidden rounded-3xl border p-6 sm:p-7"
+        style={
+          isDark
+            ? {
+                background: 'linear-gradient(135deg, #090F1E 0%, #101B33 55%, #0D1629 100%)',
+                borderColor: 'rgba(59, 130, 246, 0.28)',
+                color: '#F1F5F9',
+              }
+            : {
+                background: 'linear-gradient(135deg, #FFFFFF 0%, #F7FAFF 60%, #EEF4FF 100%)',
+                borderColor: 'var(--border-subtle)',
+                boxShadow: '0 8px 30px -16px rgba(26, 85, 213, 0.14)',
+                color: 'var(--text-primary)',
+              }
+        }
       >
         <div
           className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full blur-3xl"
-          style={{ background: 'radial-gradient(circle, rgba(59,130,246,0.28), transparent 70%)' }}
+          style={{
+            background: isDark
+              ? 'radial-gradient(circle, rgba(59,130,246,0.28), transparent 70%)'
+              : 'radial-gradient(circle, rgba(245,158,11,0.14), rgba(26,85,213,0.08) 45%, transparent 72%)',
+          }}
         />
 
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-200">
-              <Trophy className="h-3.5 w-3.5 text-amber-300" />
+            <div
+              className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider"
+              style={
+                isDark
+                  ? {
+                      borderColor: 'rgba(96, 165, 250, 0.30)',
+                      backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                      color: '#BFDBFE',
+                    }
+                  : {
+                      borderColor: '#DBEAFE',
+                      backgroundColor: '#EFF6FF',
+                      color: '#1D4ED8',
+                    }
+              }
+            >
+              <Trophy className="h-3.5 w-3.5" style={{ color: isDark ? '#FCD34D' : '#D97706' }} />
               Achievement Vault
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            <h1
+              className="text-2xl sm:text-3xl font-extrabold tracking-tight"
+              style={{ color: isDark ? '#FFFFFF' : 'var(--text-primary)' }}
+            >
               Roadmap Badges
             </h1>
-            <p className="max-w-xl text-xs sm:text-sm text-slate-300">
-              Achieved medals light up in full dark obsidian finish. Locked milestones stay dimmed with live progress until earned.
+            <p
+              className="max-w-xl text-xs sm:text-sm"
+              style={{ color: isDark ? '#CBD5E1' : 'var(--text-secondary)' }}
+            >
+              Achieved medals shine in full metallic finish. Locked milestones stay dimmed with live progress until earned.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 min-w-[130px]">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <div
+              className="rounded-2xl border px-4 py-3 min-w-[130px]"
+              style={
+                isDark
+                  ? { borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(255,255,255,0.05)' }
+                  : { borderColor: 'var(--border-subtle)', backgroundColor: '#FFFFFF' }
+              }
+            >
+              <p
+                className="text-[10px] font-semibold uppercase tracking-wider"
+                style={{ color: isDark ? '#94A3B8' : 'var(--text-secondary)' }}
+              >
                 Total Earned
               </p>
               <p
-                className="mt-0.5 font-mono-code text-xl font-extrabold text-white"
+                className="mt-0.5 font-mono-code text-xl font-extrabold"
+                style={{ color: isDark ? '#FFFFFF' : 'var(--text-primary)' }}
                 data-testid="badges-unlocked-counter"
               >
                 {badgeSummary.unlockedCount}
-                <span className="text-sm font-medium text-slate-400">
+                <span
+                  className="text-sm font-medium"
+                  style={{ color: isDark ? '#94A3B8' : 'var(--text-secondary)' }}
+                >
                   {' '}/ {badgeSummary.totalCount}
                 </span>
               </p>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <div
+              className="rounded-2xl border px-4 py-3"
+              style={
+                isDark
+                  ? { borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(255,255,255,0.05)' }
+                  : { borderColor: 'var(--border-subtle)', backgroundColor: '#FFFFFF' }
+              }
+            >
+              <p
+                className="text-[10px] font-semibold uppercase tracking-wider"
+                style={{ color: isDark ? '#94A3B8' : 'var(--text-secondary)' }}
+              >
                 Milestones
               </p>
-              <p className="mt-0.5 font-mono-code text-lg font-bold text-amber-300">
+              <p
+                className="mt-0.5 font-mono-code text-lg font-bold"
+                style={{ color: isDark ? '#FCD34D' : '#B45309' }}
+              >
                 {counts.milestoneUnlocked}/{counts.milestoneTotal}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <div
+              className="rounded-2xl border px-4 py-3"
+              style={
+                isDark
+                  ? { borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(255,255,255,0.05)' }
+                  : { borderColor: 'var(--border-subtle)', backgroundColor: '#FFFFFF' }
+              }
+            >
+              <p
+                className="text-[10px] font-semibold uppercase tracking-wider"
+                style={{ color: isDark ? '#94A3B8' : 'var(--text-secondary)' }}
+              >
                 Phases
               </p>
-              <p className="mt-0.5 font-mono-code text-lg font-bold text-blue-300">
+              <p
+                className="mt-0.5 font-mono-code text-lg font-bold"
+                style={{ color: isDark ? '#93C5FD' : '#1D4ED8' }}
+              >
                 {counts.phaseUnlocked}/{counts.phaseTotal}
               </p>
             </div>
@@ -144,15 +218,28 @@ export function BadgesPage() {
 
         {/* Collection Progress + Closest to Unlock */}
         {badgeSummary.totalCount > 0 && (
-          <div className="relative mt-6 flex flex-col gap-4 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            className="relative mt-6 flex flex-col gap-4 border-t pt-5 sm:flex-row sm:items-center sm:justify-between"
+            style={{ borderColor: isDark ? 'rgba(255,255,255,0.10)' : 'var(--border-subtle)' }}
+          >
             <div className="flex-1 space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-300">Overall Vault Completion</span>
-                <span className="font-mono-code font-bold text-white">
+                <span style={{ color: isDark ? '#CBD5E1' : 'var(--text-secondary)' }}>
+                  Overall Vault Completion
+                </span>
+                <span
+                  className="font-mono-code font-bold"
+                  style={{ color: isDark ? '#FFFFFF' : 'var(--text-primary)' }}
+                >
                   {badgeSummary.completionPercent}%
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-2 w-full overflow-hidden rounded-full"
+                style={{
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : 'var(--bg-surface-subtle)',
+                }}
+              >
                 <div
                   className="h-full rounded-full transition-all duration-500"
                   style={{
@@ -160,7 +247,7 @@ export function BadgesPage() {
                     background:
                       badgeSummary.unlockedCount === badgeSummary.totalCount
                         ? 'linear-gradient(90deg, #10B981, #F59E0B)'
-                        : 'linear-gradient(90deg, #3B82F6, #06B6D4)',
+                        : 'linear-gradient(90deg, #1A55D5, #0EA5E9)',
                   }}
                 />
               </div>
@@ -170,17 +257,40 @@ export function BadgesPage() {
               <button
                 type="button"
                 onClick={() => setSelectedBadge(badgeSummary.closestNextBadge)}
-                className="inline-flex items-center gap-2.5 self-start rounded-xl border border-blue-400/30 bg-blue-500/10 px-3.5 py-2 text-left transition-colors hover:bg-blue-500/20 cursor-pointer sm:self-center"
+                className="inline-flex items-center gap-2.5 self-start rounded-xl border px-3.5 py-2 text-left transition-colors cursor-pointer sm:self-center"
+                style={
+                  isDark
+                    ? {
+                        borderColor: 'rgba(96, 165, 250, 0.30)',
+                        backgroundColor: 'rgba(59, 130, 246, 0.12)',
+                      }
+                    : {
+                        borderColor: '#C7DCFF',
+                        backgroundColor: '#FFFFFF',
+                      }
+                }
                 data-testid="closest-badge-button"
               >
-                <Target className="h-4 w-4 shrink-0 text-blue-300" />
+                <Target
+                  className="h-4 w-4 shrink-0"
+                  style={{ color: isDark ? '#93C5FD' : 'var(--accent-primary)' }}
+                />
                 <div className="min-w-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-200">
+                  <p
+                    className="text-[10px] font-semibold uppercase tracking-wider"
+                    style={{ color: isDark ? '#BFDBFE' : 'var(--accent-primary)' }}
+                  >
                     Closest to Unlock
                   </p>
-                  <p className="text-xs font-bold text-white truncate">
+                  <p
+                    className="text-xs font-bold truncate"
+                    style={{ color: isDark ? '#FFFFFF' : 'var(--text-primary)' }}
+                  >
                     {badgeSummary.closestNextBadge.title}{' '}
-                    <span className="font-mono-code font-normal text-slate-300">
+                    <span
+                      className="font-mono-code font-normal"
+                      style={{ color: isDark ? '#CBD5E1' : 'var(--text-secondary)' }}
+                    >
                       ({badgeSummary.closestNextBadge.currentCount}/{badgeSummary.closestNextBadge.targetCount})
                     </span>
                   </p>
@@ -204,7 +314,7 @@ export function BadgesPage() {
           <Sparkles className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
           <span>
             No badges achieved yet. Mark problems as{' '}
-            <strong style={{ color: 'var(--text-primary)' }}>Done</strong> to unlock your first dark medal.
+            <strong style={{ color: 'var(--text-primary)' }}>Done</strong> to unlock your first medal.
           </span>
         </div>
       )}
@@ -284,8 +394,8 @@ export function BadgesPage() {
                     style={
                       active
                         ? {
-                            backgroundColor: '#0F172A',
-                            color: '#F8FAFC',
+                            backgroundColor: 'var(--accent-primary)',
+                            color: '#FFFFFF',
                           }
                         : {
                             color: 'var(--text-secondary)',
@@ -322,6 +432,7 @@ export function BadgesPage() {
                 <SquareBadgeTile
                   key={badge.id}
                   badge={badge}
+                  isDark={isDark}
                   onClick={() => setSelectedBadge(badge)}
                 />
               ))}
@@ -333,6 +444,7 @@ export function BadgesPage() {
       {selectedBadge && (
         <BadgeDetailModal
           badge={selectedBadge}
+          isDark={isDark}
           onClose={() => setSelectedBadge(null)}
           onViewProblems={() => handleOpenPhaseProblems(selectedBadge)}
         />
@@ -343,34 +455,49 @@ export function BadgesPage() {
 
 function SquareBadgeTile({
   badge,
+  isDark,
   onClick,
 }: {
   badge: BadgeProgress;
+  isDark: boolean;
   onClick: () => void;
 }) {
   const percent = Math.round(badge.progressRatio * 100);
-  const borderHex = getTierBorderHex(badge.tier);
-  const glowRgba = getTierGlowRgba(badge.tier);
+  const tier = getTierVisual(badge.tier);
 
   if (badge.isUnlocked) {
-    // ACHIEVED: Bold DARK obsidian metallic square tile
+    // ACHIEVED:
+    // - Dark Theme: Deep obsidian metallic card with luminous glow & white text
+    // - Light Theme: Crisp elevated porcelain-white card with delicate tier-tinted wash,
+    //   rich metallic border, full-saturation 3D hex medal & crisp dark-ink title
     return (
       <button
         type="button"
         onClick={onClick}
         className="group relative aspect-square flex flex-col items-center justify-between overflow-hidden rounded-2xl border p-4 text-center transition-all duration-200 hover:-translate-y-1 cursor-pointer"
-        style={{
-          background: 'linear-gradient(160deg, #0B1222 0%, #131E36 55%, #090E1B 100%)',
-          borderColor: borderHex,
-          boxShadow: `0 10px 28px -10px ${glowRgba}, inset 0 1px 0 rgba(255,255,255,0.08)`,
-        }}
+        style={
+          isDark
+            ? {
+                background: 'linear-gradient(160deg, #0B1222 0%, #131E36 55%, #090E1B 100%)',
+                borderColor: tier.rimMid,
+                boxShadow: `0 10px 28px -10px ${tier.glow}, inset 0 1px 0 rgba(255,255,255,0.08)`,
+              }
+            : {
+                background: `linear-gradient(180deg, ${tier.lightCardTop} 0%, #FFFFFF 58%)`,
+                borderColor: tier.lightBorder,
+                boxShadow: `0 10px 24px -12px ${tier.lightShadow}, 0 2px 6px -2px rgba(15, 23, 42, 0.06)`,
+              }
+        }
         data-testid={`badge-card-${badge.id}`}
       >
         {/* Top subtle metallic sheen */}
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-20 opacity-45"
+          className="pointer-events-none absolute inset-x-0 top-0 h-20"
           style={{
-            background: `radial-gradient(ellipse at top, ${glowRgba}, transparent 75%)`,
+            opacity: isDark ? 0.45 : 0.65,
+            background: isDark
+              ? `radial-gradient(ellipse at top, ${tier.glow}, transparent 75%)`
+              : `radial-gradient(ellipse at top, ${tier.lightTagBg}, transparent 75%)`,
           }}
         />
 
@@ -378,19 +505,21 @@ function SquareBadgeTile({
         <div className="relative flex w-full items-center justify-between">
           <span
             className="rounded-md px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider"
-            style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.08)',
-              color: '#CBD5E1',
-            }}
+            style={
+              isDark
+                ? { backgroundColor: 'rgba(255, 255, 255, 0.08)', color: '#CBD5E1' }
+                : { backgroundColor: tier.lightTagBg, color: tier.lightAccentFg }
+            }
           >
             {badge.category === 'PHASE' ? 'Phase' : 'Milestone'}
           </span>
           <span
             className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
-            style={{
-              backgroundColor: 'rgba(16, 185, 129, 0.18)',
-              color: '#34D399',
-            }}
+            style={
+              isDark
+                ? { backgroundColor: 'rgba(16, 185, 129, 0.18)', color: '#34D399' }
+                : { backgroundColor: 'var(--status-done-bg)', color: 'var(--status-done-fg)' }
+            }
           >
             <CheckCircle2 className="h-3 w-3" />
             Earned
@@ -399,29 +528,38 @@ function SquareBadgeTile({
 
         {/* Center LeetCode-style Hexagonal Medal */}
         <div className="relative my-auto transition-transform duration-200 group-hover:scale-105">
-          <BadgeMedalSvg badge={badge} size={96} />
+          <BadgeMedalSvg badge={badge} size={96} isDark={isDark} />
         </div>
 
-        {/* Bottom Title & Ratio */}
+        {/* Bottom Title & Subtitle */}
         <div className="relative w-full space-y-0.5">
-          <h3 className="text-sm font-bold tracking-tight text-white truncate">
+          <h3
+            className="text-sm font-bold tracking-tight truncate"
+            style={{ color: isDark ? '#FFFFFF' : 'var(--text-primary)' }}
+          >
             {badge.title}
           </h3>
-          <p className="text-[11px] text-slate-400 truncate">{badge.subtitle}</p>
+          <p
+            className="text-[11px] truncate"
+            style={{ color: isDark ? '#94A3B8' : 'var(--text-secondary)' }}
+          >
+            {badge.subtitle}
+          </p>
         </div>
       </button>
     );
   }
 
-  // LOCKED: Clearly DIM square tile with muted progress bar
+  // LOCKED: Clearly DIM square tile with frosted monochrome medal & muted progress bar
   return (
     <button
       type="button"
       onClick={onClick}
-      className="group relative aspect-square flex flex-col items-center justify-between overflow-hidden rounded-2xl border p-4 text-center opacity-55 transition-all duration-200 hover:opacity-80 cursor-pointer"
+      className="group relative aspect-square flex flex-col items-center justify-between overflow-hidden rounded-2xl border p-4 text-center transition-all duration-200 cursor-pointer"
       style={{
-        backgroundColor: 'var(--bg-surface-subtle)',
-        borderColor: 'var(--border-subtle)',
+        backgroundColor: isDark ? 'var(--bg-surface-subtle)' : '#F1F5FB',
+        borderColor: isDark ? 'var(--border-subtle)' : '#DDE5F2',
+        opacity: isDark ? 0.55 : 0.68,
       }}
       data-testid={`badge-card-${badge.id}`}
     >
@@ -430,7 +568,7 @@ function SquareBadgeTile({
         <span
           className="rounded-md px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider"
           style={{
-            backgroundColor: 'var(--bg-surface)',
+            backgroundColor: isDark ? 'var(--bg-surface)' : '#E5ECF7',
             color: 'var(--text-secondary)',
           }}
         >
@@ -445,9 +583,9 @@ function SquareBadgeTile({
         </span>
       </div>
 
-      {/* Center dimmed wireframe medal */}
-      <div className="my-auto grayscale">
-        <BadgeMedalSvg badge={badge} size={90} />
+      {/* Center dimmed frosted medal */}
+      <div className="my-auto">
+        <BadgeMedalSvg badge={badge} size={90} isDark={isDark} />
       </div>
 
       {/* Bottom dimmed title + thin progress bar */}
@@ -461,13 +599,13 @@ function SquareBadgeTile({
         <div className="space-y-1">
           <div
             className="h-1.5 w-full overflow-hidden rounded-full"
-            style={{ backgroundColor: 'var(--bg-surface)' }}
+            style={{ backgroundColor: isDark ? 'var(--bg-surface)' : '#DCE5F3' }}
           >
             <div
               className="h-full rounded-full transition-all duration-300"
               style={{
                 width: `${percent}%`,
-                backgroundColor: 'var(--text-secondary)',
+                backgroundColor: isDark ? '#94A3B8' : '#64748B',
               }}
             />
           </div>
@@ -485,22 +623,24 @@ function SquareBadgeTile({
 
 function BadgeDetailModal({
   badge,
+  isDark,
   onClose,
   onViewProblems,
 }: {
   badge: BadgeProgress;
+  isDark: boolean;
   onClose: () => void;
   onViewProblems: () => void;
 }) {
   const percent = Math.round(badge.progressRatio * 100);
   const remaining = Math.max(0, badge.targetCount - badge.currentCount);
-  const borderHex = getTierBorderHex(badge.tier);
-  const glowRgba = getTierGlowRgba(badge.tier);
+  const tier = getTierVisual(badge.tier);
   const isUnlocked = badge.isUnlocked;
+  const darkUnlocked = isUnlocked && isDark;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -508,13 +648,24 @@ function BadgeDetailModal({
     >
       <div
         className="w-full max-w-md overflow-hidden rounded-3xl border shadow-2xl"
-        style={{
-          background: isUnlocked
-            ? 'linear-gradient(165deg, #0B1222 0%, #131E36 60%, #090E1B 100%)'
-            : 'var(--bg-surface)',
-          borderColor: isUnlocked ? borderHex : 'var(--border-subtle)',
-          boxShadow: isUnlocked ? `0 24px 60px -12px ${glowRgba}` : undefined,
-        }}
+        style={
+          darkUnlocked
+            ? {
+                background: 'linear-gradient(165deg, #0B1222 0%, #131E36 60%, #090E1B 100%)',
+                borderColor: tier.rimMid,
+                boxShadow: `0 24px 60px -12px ${tier.glow}`,
+              }
+            : isUnlocked
+              ? {
+                  background: `linear-gradient(180deg, ${tier.lightCardTop} 0%, #FFFFFF 45%)`,
+                  borderColor: tier.lightBorder,
+                  boxShadow: `0 24px 54px -16px ${tier.lightShadow}`,
+                }
+              : {
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                }
+        }
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative p-6 space-y-5">
@@ -523,8 +674,8 @@ function BadgeDetailModal({
             onClick={onClose}
             className="absolute right-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-xl border cursor-pointer"
             style={{
-              borderColor: isUnlocked ? 'rgba(255,255,255,0.14)' : 'var(--border-subtle)',
-              color: isUnlocked ? '#CBD5E1' : 'var(--text-secondary)',
+              borderColor: darkUnlocked ? 'rgba(255,255,255,0.14)' : 'var(--border-subtle)',
+              color: darkUnlocked ? '#CBD5E1' : 'var(--text-secondary)',
             }}
             aria-label="Close badge details"
           >
@@ -532,30 +683,30 @@ function BadgeDetailModal({
           </button>
 
           <div className="flex flex-col items-center text-center space-y-3 pt-2">
-            <div className={isUnlocked ? '' : 'opacity-65 grayscale'}>
-              <BadgeMedalSvg badge={badge} size={124} />
-            </div>
+            <BadgeMedalSvg badge={badge} size={124} isDark={isDark} />
 
             <div className="space-y-1">
               <span
                 className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
                 style={
-                  isUnlocked
-                    ? { backgroundColor: 'rgba(255,255,255,0.1)', color: borderHex }
-                    : { backgroundColor: 'var(--bg-surface-subtle)', color: 'var(--text-secondary)' }
+                  darkUnlocked
+                    ? { backgroundColor: 'rgba(255,255,255,0.1)', color: tier.rimMid }
+                    : isUnlocked
+                      ? { backgroundColor: tier.lightTagBg, color: tier.lightAccentFg }
+                      : { backgroundColor: 'var(--bg-surface-subtle)', color: 'var(--text-secondary)' }
                 }
               >
                 {getCategoryLabel(badge.category)}
               </span>
               <h3
                 className="text-xl font-extrabold tracking-tight"
-                style={{ color: isUnlocked ? '#FFFFFF' : 'var(--text-primary)' }}
+                style={{ color: darkUnlocked ? '#FFFFFF' : 'var(--text-primary)' }}
               >
                 {badge.title}
               </h3>
               <p
                 className="text-sm"
-                style={{ color: isUnlocked ? '#94A3B8' : 'var(--text-secondary)' }}
+                style={{ color: darkUnlocked ? '#94A3B8' : 'var(--text-secondary)' }}
               >
                 {badge.subtitle}
               </p>
@@ -565,7 +716,7 @@ function BadgeDetailModal({
           <div
             className="rounded-2xl border p-4 space-y-2.5"
             style={
-              isUnlocked
+              darkUnlocked
                 ? {
                     backgroundColor: 'rgba(255, 255, 255, 0.05)',
                     borderColor: 'rgba(255, 255, 255, 0.1)',
@@ -579,32 +730,40 @@ function BadgeDetailModal({
             <div className="flex items-center justify-between text-xs">
               <span
                 className="font-semibold"
-                style={{ color: isUnlocked ? '#E2E8F0' : 'var(--text-primary)' }}
+                style={{ color: darkUnlocked ? '#E2E8F0' : 'var(--text-primary)' }}
               >
                 {isUnlocked ? 'Status: Achieved' : 'Status: Locked'}
               </span>
               <span
                 className="font-mono-code font-bold"
-                style={{ color: isUnlocked ? borderHex : 'var(--text-primary)' }}
+                style={{
+                  color: darkUnlocked
+                    ? tier.rimMid
+                    : isUnlocked
+                      ? tier.lightAccentFg
+                      : 'var(--text-primary)',
+                }}
               >
                 {percent}%
               </span>
             </div>
             <div
               className="h-2.5 w-full overflow-hidden rounded-full"
-              style={{ backgroundColor: isUnlocked ? 'rgba(255,255,255,0.1)' : 'var(--bg-surface)' }}
+              style={{
+                backgroundColor: darkUnlocked ? 'rgba(255,255,255,0.1)' : 'var(--bg-surface)',
+              }}
             >
               <div
                 className="h-full rounded-full transition-all duration-500"
                 style={{
                   width: `${percent}%`,
-                  backgroundColor: isUnlocked ? borderHex : 'var(--accent-primary)',
+                  backgroundColor: isUnlocked ? tier.rimMid : 'var(--accent-primary)',
                 }}
               />
             </div>
             <div
               className="flex items-center justify-between text-xs"
-              style={{ color: isUnlocked ? '#94A3B8' : 'var(--text-secondary)' }}
+              style={{ color: darkUnlocked ? '#94A3B8' : 'var(--text-secondary)' }}
             >
               <span className="font-mono-code">
                 {badge.currentCount} / {badge.targetCount} solved
@@ -623,8 +782,8 @@ function BadgeDetailModal({
               onClick={onClose}
               className="rounded-xl border px-4 py-2 text-xs font-semibold cursor-pointer"
               style={{
-                borderColor: isUnlocked ? 'rgba(255,255,255,0.16)' : 'var(--border-strong)',
-                color: isUnlocked ? '#CBD5E1' : 'var(--text-secondary)',
+                borderColor: darkUnlocked ? 'rgba(255,255,255,0.16)' : 'var(--border-strong)',
+                color: darkUnlocked ? '#CBD5E1' : 'var(--text-secondary)',
               }}
             >
               Close

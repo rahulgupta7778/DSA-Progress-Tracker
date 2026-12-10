@@ -32,31 +32,50 @@ import com.example.dsatracker.ui.theme.BadgeBronzeDark
 import com.example.dsatracker.ui.theme.BadgeBronzeInnerBottom
 import com.example.dsatracker.ui.theme.BadgeBronzeInnerTop
 import com.example.dsatracker.ui.theme.BadgeBronzeLight
+import com.example.dsatracker.ui.theme.BadgeBronzeLightFg
+import com.example.dsatracker.ui.theme.BadgeBronzeLightTagBg
+import com.example.dsatracker.ui.theme.BadgeBronzeLightWash
 import com.example.dsatracker.ui.theme.BadgeBronzeMid
 import com.example.dsatracker.ui.theme.BadgeCobaltAccent
 import com.example.dsatracker.ui.theme.BadgeCobaltDark
 import com.example.dsatracker.ui.theme.BadgeCobaltInnerBottom
 import com.example.dsatracker.ui.theme.BadgeCobaltInnerTop
 import com.example.dsatracker.ui.theme.BadgeCobaltLight
+import com.example.dsatracker.ui.theme.BadgeCobaltLightFg
+import com.example.dsatracker.ui.theme.BadgeCobaltLightTagBg
+import com.example.dsatracker.ui.theme.BadgeCobaltLightWash
 import com.example.dsatracker.ui.theme.BadgeCobaltMid
 import com.example.dsatracker.ui.theme.BadgeEmeraldAccent
 import com.example.dsatracker.ui.theme.BadgeEmeraldDark
 import com.example.dsatracker.ui.theme.BadgeEmeraldInnerBottom
 import com.example.dsatracker.ui.theme.BadgeEmeraldInnerTop
 import com.example.dsatracker.ui.theme.BadgeEmeraldLight
+import com.example.dsatracker.ui.theme.BadgeEmeraldLightFg
+import com.example.dsatracker.ui.theme.BadgeEmeraldLightTagBg
+import com.example.dsatracker.ui.theme.BadgeEmeraldLightWash
 import com.example.dsatracker.ui.theme.BadgeEmeraldMid
 import com.example.dsatracker.ui.theme.BadgeGoldAccent
 import com.example.dsatracker.ui.theme.BadgeGoldDark
 import com.example.dsatracker.ui.theme.BadgeGoldInnerBottom
 import com.example.dsatracker.ui.theme.BadgeGoldInnerTop
 import com.example.dsatracker.ui.theme.BadgeGoldLight
+import com.example.dsatracker.ui.theme.BadgeGoldLightFg
+import com.example.dsatracker.ui.theme.BadgeGoldLightTagBg
+import com.example.dsatracker.ui.theme.BadgeGoldLightWash
 import com.example.dsatracker.ui.theme.BadgeGoldMid
 import com.example.dsatracker.ui.theme.BadgeLockedInnerBottom
 import com.example.dsatracker.ui.theme.BadgeLockedInnerTop
+import com.example.dsatracker.ui.theme.BadgeLockedLightInnerBottom
+import com.example.dsatracker.ui.theme.BadgeLockedLightInnerTop
+import com.example.dsatracker.ui.theme.BadgeLockedLightRimDark
+import com.example.dsatracker.ui.theme.BadgeLockedLightRimLight
+import com.example.dsatracker.ui.theme.BadgeLockedLightRimMid
+import com.example.dsatracker.ui.theme.BadgeLockedLightText
 import com.example.dsatracker.ui.theme.BadgeLockedRimDark
 import com.example.dsatracker.ui.theme.BadgeLockedRimLight
 import com.example.dsatracker.ui.theme.BadgeLockedRimMid
 import com.example.dsatracker.ui.theme.BadgeLockedText
+import com.example.dsatracker.ui.theme.LocalDsaStatusColors
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -70,19 +89,44 @@ internal data class MedalMetalPalette(
     val innerBottom: Color,
     val text: Color,
     val accent: Color,
+    val lightCardWash: Color,
+    val lightTagBg: Color,
+    val lightAccentFg: Color,
 )
 
-internal fun medalPaletteFor(tier: BadgeTier, unlocked: Boolean): MedalMetalPalette {
+internal fun medalPaletteFor(
+    tier: BadgeTier,
+    unlocked: Boolean,
+    isDark: Boolean = true,
+): MedalMetalPalette {
     if (!unlocked) {
-        return MedalMetalPalette(
-            rimLight = BadgeLockedRimLight,
-            rimMid = BadgeLockedRimMid,
-            rimDark = BadgeLockedRimDark,
-            innerTop = BadgeLockedInnerTop,
-            innerBottom = BadgeLockedInnerBottom,
-            text = BadgeLockedText,
-            accent = BadgeLockedRimLight,
-        )
+        return if (isDark) {
+            MedalMetalPalette(
+                rimLight = BadgeLockedRimLight,
+                rimMid = BadgeLockedRimMid,
+                rimDark = BadgeLockedRimDark,
+                innerTop = BadgeLockedInnerTop,
+                innerBottom = BadgeLockedInnerBottom,
+                text = BadgeLockedText,
+                accent = BadgeLockedRimLight,
+                lightCardWash = BadgeLockedLightInnerTop,
+                lightTagBg = BadgeLockedLightInnerBottom,
+                lightAccentFg = BadgeLockedLightText,
+            )
+        } else {
+            MedalMetalPalette(
+                rimLight = BadgeLockedLightRimLight,
+                rimMid = BadgeLockedLightRimMid,
+                rimDark = BadgeLockedLightRimDark,
+                innerTop = BadgeLockedLightInnerTop,
+                innerBottom = BadgeLockedLightInnerBottom,
+                text = BadgeLockedLightText,
+                accent = BadgeLockedLightRimMid,
+                lightCardWash = BadgeLockedLightInnerTop,
+                lightTagBg = BadgeLockedLightInnerBottom,
+                lightAccentFg = BadgeLockedLightText,
+            )
+        }
     }
     return when (tier) {
         BadgeTier.GOLD -> MedalMetalPalette(
@@ -93,6 +137,9 @@ internal fun medalPaletteFor(tier: BadgeTier, unlocked: Boolean): MedalMetalPale
             innerBottom = BadgeGoldInnerBottom,
             text = BadgeGoldLight,
             accent = BadgeGoldAccent,
+            lightCardWash = BadgeGoldLightWash,
+            lightTagBg = BadgeGoldLightTagBg,
+            lightAccentFg = BadgeGoldLightFg,
         )
         BadgeTier.EMERALD -> MedalMetalPalette(
             rimLight = BadgeEmeraldLight,
@@ -102,6 +149,9 @@ internal fun medalPaletteFor(tier: BadgeTier, unlocked: Boolean): MedalMetalPale
             innerBottom = BadgeEmeraldInnerBottom,
             text = BadgeEmeraldLight,
             accent = BadgeEmeraldAccent,
+            lightCardWash = BadgeEmeraldLightWash,
+            lightTagBg = BadgeEmeraldLightTagBg,
+            lightAccentFg = BadgeEmeraldLightFg,
         )
         BadgeTier.COBALT -> MedalMetalPalette(
             rimLight = BadgeCobaltLight,
@@ -111,6 +161,9 @@ internal fun medalPaletteFor(tier: BadgeTier, unlocked: Boolean): MedalMetalPale
             innerBottom = BadgeCobaltInnerBottom,
             text = BadgeCobaltLight,
             accent = BadgeCobaltAccent,
+            lightCardWash = BadgeCobaltLightWash,
+            lightTagBg = BadgeCobaltLightTagBg,
+            lightAccentFg = BadgeCobaltLightFg,
         )
         BadgeTier.BRONZE -> MedalMetalPalette(
             rimLight = BadgeBronzeLight,
@@ -120,6 +173,9 @@ internal fun medalPaletteFor(tier: BadgeTier, unlocked: Boolean): MedalMetalPale
             innerBottom = BadgeBronzeInnerBottom,
             text = BadgeBronzeLight,
             accent = BadgeBronzeAccent,
+            lightCardWash = BadgeBronzeLightWash,
+            lightTagBg = BadgeBronzeLightTagBg,
+            lightAccentFg = BadgeBronzeLightFg,
         )
     }
 }
@@ -138,7 +194,7 @@ private fun buildHexagonPath(cx: Float, cy: Float, radius: Float): Path {
 
 /**
  * Custom LeetCode-inspired 3D faceted hexagonal metallic badge drawn with Compose Canvas.
- * Dynamically scales to [size] using DrawScope dimensions.
+ * Adapts locked medallion finish cleanly to Light Theme (frosted silver) and Dark Theme (muted slate).
  */
 @Composable
 fun BadgeMedalEmblem(
@@ -146,7 +202,8 @@ fun BadgeMedalEmblem(
     size: Dp = 84.dp,
     modifier: Modifier = Modifier,
 ) {
-    val palette = medalPaletteFor(badge.tier, badge.isUnlocked)
+    val isDark = LocalDsaStatusColors.current.isDark
+    val palette = medalPaletteFor(badge.tier, badge.isUnlocked, isDark = isDark)
     val isUnlocked = badge.isUnlocked
     val scale = size.value / 88f
     val codeSp = when {
@@ -173,7 +230,10 @@ fun BadgeMedalEmblem(
             if (isUnlocked) {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(palette.rimMid.copy(alpha = 0.42f), Color.Transparent),
+                        colors = listOf(
+                            palette.rimMid.copy(alpha = if (isDark) 0.42f else 0.24f),
+                            Color.Transparent,
+                        ),
                         center = Offset(cx, cy),
                         radius = min(w, h) * 0.50f,
                     ),
@@ -191,7 +251,7 @@ fun BadgeMedalEmblem(
                     start = Offset(cx - outerR, cy - outerR),
                     end = Offset(cx + outerR, cy + outerR),
                 ),
-                alpha = if (isUnlocked) 1f else 0.50f,
+                alpha = if (isUnlocked) 1f else if (isDark) 0.52f else 0.72f,
             )
 
             // Top-left bright bevel highlight for 3D machined rim
@@ -210,10 +270,16 @@ fun BadgeMedalEmblem(
             }
             drawPath(
                 path = topBevel,
-                color = Color.White.copy(alpha = if (isUnlocked) 0.28f else 0.06f),
+                color = Color.White.copy(
+                    alpha = when {
+                        isUnlocked -> 0.28f
+                        isDark -> 0.06f
+                        else -> 0.35f
+                    },
+                ),
             )
 
-            // Inner enameled obsidian plate
+            // Inner enameled plate
             val innerHex = buildHexagonPath(cx, cy, innerR)
             drawPath(
                 path = innerHex,
@@ -225,7 +291,7 @@ fun BadgeMedalEmblem(
             )
             drawPath(
                 path = innerHex,
-                color = palette.rimLight.copy(alpha = if (isUnlocked) 0.52f else 0.30f),
+                color = palette.rimLight.copy(alpha = if (isUnlocked) 0.55f else 0.72f),
                 style = Stroke(width = (1.1f * scale).dp.toPx()),
             )
 
@@ -243,7 +309,13 @@ fun BadgeMedalEmblem(
                 path = sheenPath,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = if (isUnlocked) 0.22f else 0.04f),
+                        Color.White.copy(
+                            alpha = when {
+                                isUnlocked -> 0.22f
+                                isDark -> 0.04f
+                                else -> 0.42f
+                            },
+                        ),
                         Color.Transparent,
                     ),
                     start = Offset(cx - innerR, cy - innerR),
@@ -263,7 +335,7 @@ fun BadgeMedalEmblem(
             }
             drawPath(
                 path = starPath,
-                color = palette.accent.copy(alpha = if (isUnlocked) 0.95f else 0.35f),
+                color = palette.accent.copy(alpha = if (isUnlocked) 0.95f else 0.55f),
             )
         }
 
@@ -275,7 +347,7 @@ fun BadgeMedalEmblem(
         ) {
             Text(
                 text = badge.emblemCode,
-                color = palette.text.copy(alpha = if (isUnlocked) 1f else 0.55f),
+                color = palette.text.copy(alpha = if (isUnlocked) 1f else if (isDark) 0.55f else 0.82f),
                 fontSize = codeSp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = FontFamily.Monospace,
@@ -284,7 +356,7 @@ fun BadgeMedalEmblem(
             if (size >= 64.dp) {
                 Text(
                     text = subCaption,
-                    color = palette.accent.copy(alpha = if (isUnlocked) 0.88f else 0.42f),
+                    color = palette.accent.copy(alpha = if (isUnlocked) 0.88f else if (isDark) 0.42f else 0.75f),
                     fontSize = subCaptionSp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.1.sp,
@@ -298,7 +370,7 @@ fun BadgeMedalEmblem(
             Icon(
                 imageVector = Icons.Outlined.Lock,
                 contentDescription = null,
-                tint = BadgeLockedText.copy(alpha = 0.75f),
+                tint = palette.text.copy(alpha = 0.82f),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = (4f * scale).dp)

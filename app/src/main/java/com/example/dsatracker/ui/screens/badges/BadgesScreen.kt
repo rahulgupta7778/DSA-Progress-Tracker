@@ -33,7 +33,6 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -72,9 +71,20 @@ import com.example.dsatracker.ui.components.BadgeMedalEmblem
 import com.example.dsatracker.ui.components.badgeCategoryLabel
 import com.example.dsatracker.ui.components.medalPaletteFor
 import com.example.dsatracker.ui.theme.BadgeCobaltAccent
+import com.example.dsatracker.ui.theme.BadgeCobaltLightFg
+import com.example.dsatracker.ui.theme.BadgeEmeraldLightFg
 import com.example.dsatracker.ui.theme.BadgeEmeraldMid
 import com.example.dsatracker.ui.theme.BadgeGoldAccent
+import com.example.dsatracker.ui.theme.BadgeGoldLightFg
 import com.example.dsatracker.ui.theme.BadgeGoldMid
+import com.example.dsatracker.ui.theme.BadgeLightClosestBorder
+import com.example.dsatracker.ui.theme.BadgeLightHeroBottom
+import com.example.dsatracker.ui.theme.BadgeLightHeroMid
+import com.example.dsatracker.ui.theme.BadgeLightHeroTop
+import com.example.dsatracker.ui.theme.BadgeLightLockedBorder
+import com.example.dsatracker.ui.theme.BadgeLightLockedSurface
+import com.example.dsatracker.ui.theme.BadgeLightLockedTagBg
+import com.example.dsatracker.ui.theme.BadgeLightLockedTrack
 import com.example.dsatracker.ui.theme.BadgeVaultBgBottom
 import com.example.dsatracker.ui.theme.BadgeVaultBgMid
 import com.example.dsatracker.ui.theme.BadgeVaultBgTop
@@ -84,6 +94,7 @@ import com.example.dsatracker.ui.theme.BadgeVaultEarnedFg
 import com.example.dsatracker.ui.theme.BadgeVaultSurfaceOverlay
 import com.example.dsatracker.ui.theme.BadgeVaultTextPrimary
 import com.example.dsatracker.ui.theme.BadgeVaultTextSecondary
+import com.example.dsatracker.ui.theme.LocalDsaStatusColors
 import kotlin.math.roundToInt
 
 private enum class BadgeCategoryFilter {
@@ -105,6 +116,8 @@ fun BadgesScreen(
     modifier: Modifier = Modifier,
 ) {
     val summary by viewModel.badgeSummary.collectAsStateWithLifecycle()
+    val statusColors = LocalDsaStatusColors.current
+    val isDark = statusColors.isDark
     var categoryFilter by rememberSaveable { mutableStateOf(BadgeCategoryFilter.ALL) }
     var statusFilter by rememberSaveable { mutableStateOf(BadgeStatusFilter.ALL) }
     var selectedBadge by remember { mutableStateOf<BadgeProgress?>(null) }
@@ -145,6 +158,7 @@ fun BadgesScreen(
     selectedBadge?.let { badge ->
         BadgeDetailDialog(
             badge = badge,
+            isDark = isDark,
             onDismiss = { selectedBadge = null },
             onOpenPhase = { phase ->
                 selectedBadge = null
@@ -183,6 +197,7 @@ fun BadgesScreen(
                     milestoneTotal = milestoneBadges.size,
                     phaseUnlocked = phaseUnlocked,
                     phaseTotal = phaseBadges.size,
+                    isDark = isDark,
                     onInspectClosest = { badge -> selectedBadge = badge },
                 )
             }
@@ -202,7 +217,7 @@ fun BadgesScreen(
                                 .fillMaxWidth()
                                 .testTag("badges_zero_unlocked_banner"),
                             shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            color = MaterialTheme.colorScheme.surface,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
                             Row(
@@ -266,6 +281,7 @@ fun BadgesScreen(
                             for (badge in rowBadges) {
                                 SquareBadgeCard(
                                     badge = badge,
+                                    isDark = isDark,
                                     onClick = { selectedBadge = badge },
                                     modifier = Modifier.weight(1f),
                                 )
@@ -292,6 +308,7 @@ private fun BadgeVaultHeroCard(
     milestoneTotal: Int,
     phaseUnlocked: Int,
     phaseTotal: Int,
+    isDark: Boolean,
     onInspectClosest: (BadgeProgress) -> Unit,
 ) {
     val ratio = if (summary.totalCount > 0) {
@@ -300,29 +317,38 @@ private fun BadgeVaultHeroCard(
         0f
     }
 
+    val heroGradient = if (isDark) {
+        listOf(BadgeVaultBgTop, BadgeVaultBgMid, BadgeVaultBgBottom)
+    } else {
+        listOf(BadgeLightHeroTop, BadgeLightHeroMid, BadgeLightHeroBottom)
+    }
+    val heroPrimaryText = if (isDark) BadgeVaultTextPrimary else MaterialTheme.colorScheme.onSurface
+    val heroSecondaryText = if (isDark) BadgeVaultTextSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+    val heroEyebrowColor = if (isDark) BadgeGoldAccent else MaterialTheme.colorScheme.primary
+    val tileSurface = if (isDark) BadgeVaultSurfaceOverlay else MaterialTheme.colorScheme.surface
+    val tileBorder = if (isDark) BadgeVaultBorderSubtle else MaterialTheme.colorScheme.outlineVariant
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("badges_vault_hero"),
         shape = MaterialTheme.shapes.extraLarge,
-        color = BadgeVaultBgTop,
-        border = BorderStroke(1.dp, BadgeVaultBorderSubtle),
-        shadowElevation = 6.dp,
+        color = if (isDark) BadgeVaultBgTop else BadgeLightHeroTop,
+        border = BorderStroke(1.dp, tileBorder),
+        shadowElevation = if (isDark) 6.dp else 2.dp,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        listOf(BadgeVaultBgTop, BadgeVaultBgMid, BadgeVaultBgBottom),
-                    ),
-                ),
+                .background(Brush.linearGradient(heroGradient)),
         ) {
-            // Subtle metallic top-right radial sheen
             Canvas(modifier = Modifier.matchParentSize()) {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(BadgeGoldMid.copy(alpha = 0.14f), Color.Transparent),
+                        colors = listOf(
+                            BadgeGoldMid.copy(alpha = if (isDark) 0.14f else 0.12f),
+                            Color.Transparent,
+                        ),
                         center = Offset(size.width * 0.92f, size.height * 0.08f),
                         radius = size.width * 0.55f,
                     ),
@@ -353,7 +379,7 @@ private fun BadgeVaultHeroCard(
                             Icon(
                                 imageVector = Icons.Outlined.EmojiEvents,
                                 contentDescription = null,
-                                tint = BadgeGoldAccent,
+                                tint = if (isDark) BadgeGoldAccent else BadgeGoldLightFg,
                                 modifier = Modifier.size(16.dp),
                             )
                             Text(
@@ -361,7 +387,7 @@ private fun BadgeVaultHeroCard(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,
                                 ),
-                                color = BadgeGoldAccent,
+                                color = heroEyebrowColor,
                             )
                         }
                         Text(
@@ -369,19 +395,19 @@ private fun BadgeVaultHeroCard(
                             style = MaterialTheme.typography.headlineSmall.copy(
                                 fontWeight = FontWeight.Bold,
                             ),
-                            color = BadgeVaultTextPrimary,
+                            color = heroPrimaryText,
                         )
                         Text(
                             text = stringResource(R.string.badges_subtitle),
                             style = MaterialTheme.typography.bodySmall,
-                            color = BadgeVaultTextSecondary,
+                            color = heroSecondaryText,
                         )
                     }
 
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = BadgeVaultSurfaceOverlay,
-                        border = BorderStroke(1.dp, BadgeVaultBorderSubtle),
+                        color = tileSurface,
+                        border = BorderStroke(1.dp, tileBorder),
                         modifier = Modifier.padding(start = 10.dp),
                     ) {
                         Text(
@@ -390,7 +416,11 @@ private fun BadgeVaultHeroCard(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFamily = FontFamily.Monospace,
                             ),
-                            color = if (summary.unlockedCount > 0) BadgeGoldAccent else BadgeVaultTextSecondary,
+                            color = when {
+                                summary.unlockedCount == 0 -> heroSecondaryText
+                                isDark -> BadgeGoldAccent
+                                else -> MaterialTheme.colorScheme.primary
+                            },
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }
@@ -404,19 +434,28 @@ private fun BadgeVaultHeroCard(
                     VaultStatTile(
                         label = stringResource(R.string.badges_total_earned),
                         value = "${summary.unlockedCount}/${summary.totalCount}",
-                        accentColor = BadgeGoldAccent,
+                        accentColor = if (isDark) BadgeGoldAccent else BadgeGoldLightFg,
+                        containerColor = tileSurface,
+                        borderColor = tileBorder,
+                        labelColor = heroSecondaryText,
                         modifier = Modifier.weight(1f),
                     )
                     VaultStatTile(
                         label = stringResource(R.string.badges_milestones_short),
                         value = "$milestoneUnlocked/$milestoneTotal",
-                        accentColor = BadgeVaultEarnedFg,
+                        accentColor = if (isDark) BadgeVaultEarnedFg else BadgeEmeraldLightFg,
+                        containerColor = tileSurface,
+                        borderColor = tileBorder,
+                        labelColor = heroSecondaryText,
                         modifier = Modifier.weight(1f),
                     )
                     VaultStatTile(
                         label = stringResource(R.string.badges_phases_short),
                         value = "$phaseUnlocked/$phaseTotal",
-                        accentColor = BadgeCobaltAccent,
+                        accentColor = if (isDark) BadgeCobaltAccent else BadgeCobaltLightFg,
+                        containerColor = tileSurface,
+                        borderColor = tileBorder,
+                        labelColor = heroSecondaryText,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -431,7 +470,7 @@ private fun BadgeVaultHeroCard(
                         Text(
                             text = stringResource(R.string.badges_collection_progress),
                             style = MaterialTheme.typography.labelSmall,
-                            color = BadgeVaultTextSecondary,
+                            color = heroSecondaryText,
                         )
                         Text(
                             text = stringResource(
@@ -442,7 +481,7 @@ private fun BadgeVaultHeroCard(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.SemiBold,
                             ),
-                            color = BadgeVaultTextPrimary,
+                            color = heroPrimaryText,
                         )
                     }
                     LinearProgressIndicator(
@@ -451,8 +490,14 @@ private fun BadgeVaultHeroCard(
                             .fillMaxWidth()
                             .height(7.dp)
                             .clip(CircleShape),
-                        color = if (ratio >= 1f) BadgeGoldMid else BadgeEmeraldMid,
-                        trackColor = BadgeVaultSurfaceOverlay,
+                        color = if (ratio >= 1f) {
+                            BadgeGoldMid
+                        } else if (isDark) {
+                            BadgeEmeraldMid
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        trackColor = if (isDark) BadgeVaultSurfaceOverlay else MaterialTheme.colorScheme.surfaceVariant,
                         strokeCap = StrokeCap.Round,
                     )
                 }
@@ -470,8 +515,11 @@ private fun BadgeVaultHeroCard(
                             )
                             .testTag("badges_closest_pill"),
                         shape = MaterialTheme.shapes.medium,
-                        color = BadgeVaultSurfaceOverlay,
-                        border = BorderStroke(1.dp, BadgeVaultBorderSubtle),
+                        color = tileSurface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDark) BadgeVaultBorderSubtle else BadgeLightClosestBorder,
+                        ),
                     ) {
                         Row(
                             modifier = Modifier
@@ -483,7 +531,7 @@ private fun BadgeVaultHeroCard(
                             Icon(
                                 imageVector = Icons.Outlined.AutoAwesome,
                                 contentDescription = null,
-                                tint = BadgeGoldAccent,
+                                tint = if (isDark) BadgeGoldAccent else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp),
                             )
                             Column(modifier = Modifier.weight(1f)) {
@@ -492,7 +540,7 @@ private fun BadgeVaultHeroCard(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Bold,
                                     ),
-                                    color = BadgeGoldAccent,
+                                    color = heroEyebrowColor,
                                 )
                                 Text(
                                     text = stringResource(
@@ -504,7 +552,7 @@ private fun BadgeVaultHeroCard(
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontWeight = FontWeight.Medium,
                                     ),
-                                    color = BadgeVaultTextPrimary,
+                                    color = heroPrimaryText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -512,7 +560,7 @@ private fun BadgeVaultHeroCard(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
                                 contentDescription = null,
-                                tint = BadgeVaultTextSecondary,
+                                tint = heroSecondaryText,
                                 modifier = Modifier.size(16.dp),
                             )
                         }
@@ -528,13 +576,16 @@ private fun VaultStatTile(
     label: String,
     value: String,
     accentColor: Color,
+    containerColor: Color,
+    borderColor: Color,
+    labelColor: Color,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        color = BadgeVaultSurfaceOverlay,
-        border = BorderStroke(1.dp, BadgeVaultBorderSubtle),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -543,7 +594,7 @@ private fun VaultStatTile(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = BadgeVaultTextSecondary,
+                color = labelColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -621,10 +672,6 @@ private fun BadgeFilterControls(
                 selected = selectedStatus == BadgeStatusFilter.UNLOCKED,
                 onClick = { onSelectStatus(BadgeStatusFilter.UNLOCKED) },
                 label = { Text(stringResource(R.string.badges_status_unlocked)) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = BadgeVaultBgMid,
-                    selectedLabelColor = BadgeVaultTextPrimary,
-                ),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("badges_status_unlocked"),
@@ -642,19 +689,22 @@ private fun BadgeFilterControls(
 }
 
 /**
- * Square LeetCode-style badge card:
- * - Achieved: Bold DARK obsidian gradient card with vivid metallic tier border, ambient glow,
- *   luminous 3D hexagonal emblem, and high-contrast white typography.
- * - Locked: Clearly DIMMED surface with desaturated emblem and subtle bottom progress bar.
+ * Square LeetCode-style badge card that harmonizes cleanly with both Light and Dark themes:
+ * - Achieved (Dark Theme): Deep obsidian metallic card with vivid tier border & luminous halo.
+ * - Achieved (Light Theme): Crisp elevated porcelain-white card with soft tier-tinted top wash,
+ *   metallic tier border, vivid 3D hexagonal emblem & bold dark-ink typography.
+ * - Locked (Both Themes): Clearly dimmed frosted surface with monochrome medal & muted progress bar.
  */
 @Composable
 private fun SquareBadgeCard(
     badge: BadgeProgress,
+    isDark: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val unlocked = badge.isUnlocked
-    val metal = medalPaletteFor(badge.tier, unlocked = unlocked)
+    val metal = medalPaletteFor(badge.tier, unlocked = unlocked, isDark = isDark)
+    val statusColors = LocalDsaStatusColors.current
     val percent = (badge.progressRatio * 100f).roundToInt()
     val tagLabel = if (badge.category == BadgeCategory.PHASE) {
         stringResource(R.string.badges_tag_phase)
@@ -662,33 +712,49 @@ private fun SquareBadgeCard(
         stringResource(R.string.badges_tag_milestone)
     }
 
+    val cardColor = when {
+        unlocked && isDark -> BadgeVaultBgTop
+        unlocked -> MaterialTheme.colorScheme.surface
+        isDark -> MaterialTheme.colorScheme.surfaceContainerLow
+        else -> BadgeLightLockedSurface
+    }
+    val cardBorderColor = when {
+        unlocked -> metal.rimMid
+        isDark -> MaterialTheme.colorScheme.outlineVariant
+        else -> BadgeLightLockedBorder
+    }
+
     Surface(
         modifier = modifier
             .aspectRatio(1f)
-            .alpha(if (unlocked) 1f else 0.54f)
+            .alpha(if (unlocked) 1f else if (isDark) 0.55f else 0.70f)
             .clip(MaterialTheme.shapes.large)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag("badge_card_${badge.id}"),
         shape = MaterialTheme.shapes.large,
-        color = if (unlocked) BadgeVaultBgTop else MaterialTheme.colorScheme.surfaceContainerLow,
+        color = cardColor,
         border = BorderStroke(
             width = if (unlocked) 1.5.dp else 1.dp,
-            color = if (unlocked) metal.rimMid else MaterialTheme.colorScheme.outlineVariant,
+            color = cardBorderColor,
         ),
-        shadowElevation = if (unlocked) 6.dp else 0.dp,
+        shadowElevation = if (unlocked) (if (isDark) 6.dp else 3.dp) else 0.dp,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (unlocked) {
-                        Modifier.background(
+                    when {
+                        unlocked && isDark -> Modifier.background(
                             Brush.verticalGradient(
                                 listOf(BadgeVaultBgTop, BadgeVaultBgMid, BadgeVaultBgBottom),
                             ),
                         )
-                    } else {
-                        Modifier
+                        unlocked -> Modifier.background(
+                            Brush.verticalGradient(
+                                listOf(metal.lightCardWash, MaterialTheme.colorScheme.surface),
+                            ),
+                        )
+                        else -> Modifier
                     },
                 ),
         ) {
@@ -696,7 +762,10 @@ private fun SquareBadgeCard(
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(metal.rimMid.copy(alpha = 0.22f), Color.Transparent),
+                            colors = listOf(
+                                metal.rimMid.copy(alpha = if (isDark) 0.22f else 0.14f),
+                                Color.Transparent,
+                            ),
                             center = Offset(size.width / 2f, size.height * 0.42f),
                             radius = size.width * 0.56f,
                         ),
@@ -721,10 +790,11 @@ private fun SquareBadgeCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = if (unlocked) {
-                            BadgeVaultSurfaceOverlay
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
+                        color = when {
+                            unlocked && isDark -> BadgeVaultSurfaceOverlay
+                            unlocked -> metal.lightTagBg
+                            isDark -> MaterialTheme.colorScheme.surfaceVariant
+                            else -> BadgeLightLockedTagBg
                         },
                     ) {
                         Text(
@@ -732,10 +802,10 @@ private fun SquareBadgeCard(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
                             ),
-                            color = if (unlocked) {
-                                metal.accent
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                            color = when {
+                                unlocked && isDark -> metal.accent
+                                unlocked -> metal.lightAccentFg
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             maxLines = 1,
@@ -745,7 +815,7 @@ private fun SquareBadgeCard(
                     if (unlocked) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = BadgeVaultEarnedBg,
+                            color = if (isDark) BadgeVaultEarnedBg else statusColors.doneContainer,
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -755,7 +825,7 @@ private fun SquareBadgeCard(
                                 Icon(
                                     imageVector = Icons.Filled.CheckCircle,
                                     contentDescription = null,
-                                    tint = BadgeVaultEarnedFg,
+                                    tint = if (isDark) BadgeVaultEarnedFg else statusColors.onDoneContainer,
                                     modifier = Modifier.size(11.dp),
                                 )
                                 Text(
@@ -763,7 +833,7 @@ private fun SquareBadgeCard(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Bold,
                                     ),
-                                    color = BadgeVaultEarnedFg,
+                                    color = if (isDark) BadgeVaultEarnedFg else statusColors.onDoneContainer,
                                     maxLines = 1,
                                 )
                             }
@@ -808,10 +878,10 @@ private fun SquareBadgeCard(
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.Bold,
                         ),
-                        color = if (unlocked) {
-                            BadgeVaultTextPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
+                        color = when {
+                            unlocked && isDark -> BadgeVaultTextPrimary
+                            unlocked -> MaterialTheme.colorScheme.onSurface
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -822,7 +892,11 @@ private fun SquareBadgeCard(
                         Text(
                             text = badge.subtitle,
                             style = MaterialTheme.typography.labelSmall,
-                            color = BadgeVaultTextSecondary,
+                            color = if (isDark) {
+                                BadgeVaultTextSecondary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -839,7 +913,11 @@ private fun SquareBadgeCard(
                                     .height(4.dp)
                                     .clip(CircleShape),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                trackColor = if (isDark) {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                } else {
+                                    BadgeLightLockedTrack
+                                },
                                 strokeCap = StrokeCap.Round,
                             )
                             Text(
@@ -899,11 +977,14 @@ private fun BadgesEmptyStateCard(
 @Composable
 private fun BadgeDetailDialog(
     badge: BadgeProgress,
+    isDark: Boolean,
     onDismiss: () -> Unit,
     onOpenPhase: (String) -> Unit,
 ) {
     val unlocked = badge.isUnlocked
-    val metal = medalPaletteFor(badge.tier, unlocked = unlocked)
+    val darkUnlocked = unlocked && isDark
+    val metal = medalPaletteFor(badge.tier, unlocked = unlocked, isDark = isDark)
+    val statusColors = LocalDsaStatusColors.current
     val remaining = (badge.targetCount - badge.currentCount).coerceAtLeast(0)
     val percent = (badge.progressRatio * 100f).roundToInt()
 
@@ -914,7 +995,7 @@ private fun BadgeDetailDialog(
                 .widthIn(max = 420.dp)
                 .testTag("badge_detail_dialog"),
             shape = MaterialTheme.shapes.extraLarge,
-            color = if (unlocked) BadgeVaultBgTop else MaterialTheme.colorScheme.surface,
+            color = if (darkUnlocked) BadgeVaultBgTop else MaterialTheme.colorScheme.surface,
             border = BorderStroke(
                 width = if (unlocked) 1.5.dp else 1.dp,
                 color = if (unlocked) metal.rimMid else MaterialTheme.colorScheme.outlineVariant,
@@ -925,14 +1006,18 @@ private fun BadgeDetailDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
-                        if (unlocked) {
-                            Modifier.background(
+                        when {
+                            darkUnlocked -> Modifier.background(
                                 Brush.verticalGradient(
                                     listOf(BadgeVaultBgTop, BadgeVaultBgMid, BadgeVaultBgBottom),
                                 ),
                             )
-                        } else {
-                            Modifier
+                            unlocked -> Modifier.background(
+                                Brush.verticalGradient(
+                                    listOf(metal.lightCardWash, MaterialTheme.colorScheme.surface),
+                                ),
+                            )
+                            else -> Modifier
                         },
                     )
                     .padding(24.dp),
@@ -946,10 +1031,10 @@ private fun BadgeDetailDialog(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (unlocked) {
-                            BadgeVaultSurfaceOverlay
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
+                        color = when {
+                            darkUnlocked -> BadgeVaultSurfaceOverlay
+                            unlocked -> metal.lightTagBg
+                            else -> MaterialTheme.colorScheme.surfaceVariant
                         },
                     ) {
                         Text(
@@ -957,10 +1042,10 @@ private fun BadgeDetailDialog(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
                             ),
-                            color = if (unlocked) {
-                                metal.accent
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                            color = when {
+                                darkUnlocked -> metal.accent
+                                unlocked -> metal.lightAccentFg
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         )
@@ -968,10 +1053,10 @@ private fun BadgeDetailDialog(
 
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (unlocked) {
-                            BadgeVaultEarnedBg
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
+                        color = when {
+                            darkUnlocked -> BadgeVaultEarnedBg
+                            unlocked -> statusColors.doneContainer
+                            else -> MaterialTheme.colorScheme.surfaceVariant
                         },
                     ) {
                         Text(
@@ -983,10 +1068,10 @@ private fun BadgeDetailDialog(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.SemiBold,
                             ),
-                            color = if (unlocked) {
-                                BadgeVaultEarnedFg
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                            color = when {
+                                darkUnlocked -> BadgeVaultEarnedFg
+                                unlocked -> statusColors.onDoneContainer
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         )
@@ -1009,7 +1094,7 @@ private fun BadgeDetailDialog(
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                         ),
-                        color = if (unlocked) {
+                        color = if (darkUnlocked) {
                             BadgeVaultTextPrimary
                         } else {
                             MaterialTheme.colorScheme.onSurface
@@ -1019,7 +1104,7 @@ private fun BadgeDetailDialog(
                     Text(
                         text = badge.subtitle,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (unlocked) {
+                        color = if (darkUnlocked) {
                             BadgeVaultTextSecondary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -1032,14 +1117,14 @@ private fun BadgeDetailDialog(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
-                    color = if (unlocked) {
+                    color = if (darkUnlocked) {
                         BadgeVaultSurfaceOverlay
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerLow
                     },
                     border = BorderStroke(
                         1.dp,
-                        if (unlocked) BadgeVaultBorderSubtle else MaterialTheme.colorScheme.outlineVariant,
+                        if (darkUnlocked) BadgeVaultBorderSubtle else MaterialTheme.colorScheme.outlineVariant,
                     ),
                 ) {
                     Column(
@@ -1062,7 +1147,7 @@ private fun BadgeDetailDialog(
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = FontWeight.SemiBold,
                                 ),
-                                color = if (unlocked) {
+                                color = if (darkUnlocked) {
                                     BadgeVaultTextPrimary
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
@@ -1074,10 +1159,10 @@ private fun BadgeDetailDialog(
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = FontFamily.Monospace,
                                 ),
-                                color = if (unlocked) {
-                                    metal.accent
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                color = when {
+                                    darkUnlocked -> metal.accent
+                                    unlocked -> metal.lightAccentFg
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                             )
                         }
@@ -1089,7 +1174,7 @@ private fun BadgeDetailDialog(
                                 .height(6.dp)
                                 .clip(CircleShape),
                             color = if (unlocked) metal.rimMid else MaterialTheme.colorScheme.primary,
-                            trackColor = if (unlocked) {
+                            trackColor = if (darkUnlocked) {
                                 BadgeVaultSurfaceOverlay
                             } else {
                                 MaterialTheme.colorScheme.surfaceVariant
@@ -1104,7 +1189,7 @@ private fun BadgeDetailDialog(
                                 else -> stringResource(R.string.badges_remaining_plural, remaining)
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (unlocked) {
+                            color = if (darkUnlocked) {
                                 BadgeVaultTextSecondary
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -1125,7 +1210,7 @@ private fun BadgeDetailDialog(
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                                 .testTag("badge_detail_view_phase"),
-                            colors = if (unlocked) {
+                            colors = if (darkUnlocked) {
                                 ButtonDefaults.buttonColors(
                                     containerColor = metal.rimMid,
                                     contentColor = BadgeVaultBgBottom,
@@ -1150,7 +1235,7 @@ private fun BadgeDetailDialog(
                     ) {
                         Text(
                             text = stringResource(R.string.action_close),
-                            color = if (unlocked) {
+                            color = if (darkUnlocked) {
                                 BadgeVaultTextPrimary
                             } else {
                                 MaterialTheme.colorScheme.primary

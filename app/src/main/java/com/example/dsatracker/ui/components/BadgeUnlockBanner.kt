@@ -46,6 +46,7 @@ import com.example.dsatracker.ui.theme.BadgeVaultBgTop
 import com.example.dsatracker.ui.theme.BadgeVaultSurfaceOverlay
 import com.example.dsatracker.ui.theme.BadgeVaultTextPrimary
 import com.example.dsatracker.ui.theme.BadgeVaultTextSecondary
+import com.example.dsatracker.ui.theme.LocalDsaStatusColors
 import kotlinx.coroutines.delay
 
 @Composable
@@ -55,8 +56,9 @@ internal fun badgeCategoryLabel(category: BadgeCategory): String = when (categor
 }
 
 /**
- * Premium dark obsidian celebration toast shown whenever marking a problem Done
- * unlocks one or more authentic roadmap badges. Includes haptic feedback.
+ * Theme-aware celebration toast shown whenever marking a problem Done unlocks one or more
+ * authentic roadmap badges. Uses crisp porcelain + metallic tier accent in Light Theme and
+ * deep obsidian metallic styling in Dark Theme. Includes haptic feedback.
  */
 @Composable
 fun BadgeUnlockToastOverlay(
@@ -65,6 +67,7 @@ fun BadgeUnlockToastOverlay(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val isDark = LocalDsaStatusColors.current.isDark
 
     LaunchedEffect(event) {
         if (event != null) {
@@ -88,7 +91,7 @@ fun BadgeUnlockToastOverlay(
     ) {
         if (event != null) {
             val badge = event.primaryBadge
-            val metal = medalPaletteFor(badge.tier, unlocked = true)
+            val metal = medalPaletteFor(badge.tier, unlocked = true, isDark = isDark)
             val categoryLabel = badgeCategoryLabel(badge.category)
 
             Surface(
@@ -98,7 +101,7 @@ fun BadgeUnlockToastOverlay(
                     .padding(horizontal = 16.dp, vertical = 12.dp)
                     .testTag("badge_unlock_toast"),
                 shape = MaterialTheme.shapes.large,
-                color = BadgeVaultBgTop,
+                color = if (isDark) BadgeVaultBgTop else MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.5.dp, metal.rimMid),
                 shadowElevation = 10.dp,
             ) {
@@ -106,9 +109,15 @@ fun BadgeUnlockToastOverlay(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            Brush.linearGradient(
-                                listOf(BadgeVaultBgTop, BadgeVaultBgMid, BadgeVaultBgBottom),
-                            ),
+                            if (isDark) {
+                                Brush.linearGradient(
+                                    listOf(BadgeVaultBgTop, BadgeVaultBgMid, BadgeVaultBgBottom),
+                                )
+                            } else {
+                                Brush.linearGradient(
+                                    listOf(metal.lightCardWash, MaterialTheme.colorScheme.surface),
+                                )
+                            },
                         )
                         .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -129,21 +138,25 @@ fun BadgeUnlockToastOverlay(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = BadgeVaultSurfaceOverlay,
+                                color = if (isDark) BadgeVaultSurfaceOverlay else metal.lightTagBg,
                             ) {
                                 Text(
                                     text = categoryLabel.uppercase(),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Bold,
                                     ),
-                                    color = metal.accent,
+                                    color = if (isDark) metal.accent else metal.lightAccentFg,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 )
                             }
                             if (event.additionalCount > 0) {
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = BadgeCobaltAccent.copy(alpha = 0.2f),
+                                    color = if (isDark) {
+                                        BadgeCobaltAccent.copy(alpha = 0.2f)
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    },
                                 ) {
                                     Text(
                                         text = stringResource(
@@ -153,7 +166,11 @@ fun BadgeUnlockToastOverlay(
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.SemiBold,
                                         ),
-                                        color = BadgeVaultTextPrimary,
+                                        color = if (isDark) {
+                                            BadgeVaultTextPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        },
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                     )
                                 }
@@ -165,14 +182,22 @@ fun BadgeUnlockToastOverlay(
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.Bold,
                             ),
-                            color = BadgeVaultTextPrimary,
+                            color = if (isDark) {
+                                BadgeVaultTextPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = badge.subtitle,
                             style = MaterialTheme.typography.bodySmall,
-                            color = BadgeVaultTextSecondary,
+                            color = if (isDark) {
+                                BadgeVaultTextSecondary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -187,7 +212,11 @@ fun BadgeUnlockToastOverlay(
                         Icon(
                             imageVector = Icons.Outlined.Close,
                             contentDescription = stringResource(R.string.cd_dismiss_badge_unlock),
-                            tint = BadgeVaultTextSecondary,
+                            tint = if (isDark) {
+                                BadgeVaultTextSecondary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             modifier = Modifier.size(18.dp),
                         )
                     }

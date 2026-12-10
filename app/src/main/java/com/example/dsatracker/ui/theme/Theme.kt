@@ -24,6 +24,7 @@ data class BadgeColorPair(
 
 @Immutable
 data class DsaStatusColors(
+    val isDark: Boolean,
     val doneContainer: Color,
     val onDoneContainer: Color,
     val triedContainer: Color,
@@ -43,6 +44,7 @@ data class DsaStatusColors(
 )
 
 private val LightDsaStatusColors = DsaStatusColors(
+    isDark = false,
     doneContainer = LightStatusDoneContainer,
     onDoneContainer = LightOnStatusDoneContainer,
     triedContainer = LightStatusTriedContainer,
@@ -62,6 +64,7 @@ private val LightDsaStatusColors = DsaStatusColors(
 )
 
 private val DarkDsaStatusColors = DsaStatusColors(
+    isDark = true,
     doneContainer = DarkStatusDoneContainer,
     onDoneContainer = DarkOnStatusDoneContainer,
     triedContainer = DarkStatusTriedContainer,
