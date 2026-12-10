@@ -1,6 +1,7 @@
 package com.example.dsatracker.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -10,6 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,9 +28,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -123,10 +127,30 @@ fun BadgeUnlockToastOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    BadgeMedalEmblem(
-                        badge = badge,
-                        size = 52.dp,
-                    )
+                    val popScale = remember(badge.id) { Animatable(0.55f) }
+                    LaunchedEffect(badge.id) {
+                        popScale.snapTo(0.55f)
+                        popScale.animateTo(
+                            targetValue = 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = popScale.value
+                            scaleY = popScale.value
+                        },
+                    ) {
+                        BadgeMedalEmblem(
+                            badge = badge,
+                            size = 52.dp,
+                            animateSheen = true,
+                            showcaseBurst = true,
+                        )
+                    }
 
                     Column(
                         modifier = Modifier.weight(1f),

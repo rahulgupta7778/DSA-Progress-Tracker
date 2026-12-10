@@ -56,7 +56,13 @@ export function CelebrationToast({ milestone, onDismiss }: CelebrationToastProps
           }
         >
           <div className="shrink-0 animate-dsa-pop">
-            <BadgeMedalSvg badge={primaryBadge} size={50} isDark={isDark} />
+            <BadgeMedalSvg
+              badge={primaryBadge}
+              size={50}
+              isDark={isDark}
+              animateSheen
+              showcaseBurst
+            />
           </div>
 
           <div className="min-w-0 flex-1">

@@ -1,10 +1,22 @@
 package com.example.dsatracker.ui.screens.badges
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,12 +60,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -95,6 +108,8 @@ import com.example.dsatracker.ui.theme.BadgeVaultSurfaceOverlay
 import com.example.dsatracker.ui.theme.BadgeVaultTextPrimary
 import com.example.dsatracker.ui.theme.BadgeVaultTextSecondary
 import com.example.dsatracker.ui.theme.LocalDsaStatusColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private enum class BadgeCategoryFilter {
@@ -278,9 +293,11 @@ fun BadgesScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            for (badge in rowBadges) {
+                            rowBadges.forEachIndexed { colIndex, badge ->
+                                val flatIndex = rowIndex * columnCount + colIndex
                                 SquareBadgeCard(
                                     badge = badge,
+                                    index = flatIndex,
                                     isDark = isDark,
                                     onClick = { selectedBadge = badge },
                                     modifier = Modifier.weight(1f),
@@ -311,11 +328,18 @@ private fun BadgeVaultHeroCard(
     isDark: Boolean,
     onInspectClosest: (BadgeProgress) -> Unit,
 ) {
-    val ratio = if (summary.totalCount > 0) {
+    val targetRatio = if (summary.totalCount > 0) {
         (summary.unlockedCount.toFloat() / summary.totalCount.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
     }
+    var revealStarted by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { revealStarted = true }
+    val animatedRatio by animateFloatAsState(
+        targetValue = if (revealStarted) targetRatio else 0f,
+        animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+        label = "vault_completion_progress",
+    )
 
     val heroGradient = if (isDark) {
         listOf(BadgeVaultBgTop, BadgeVaultBgMid, BadgeVaultBgBottom)
@@ -485,12 +509,12 @@ private fun BadgeVaultHeroCard(
                         )
                     }
                     LinearProgressIndicator(
-                        progress = { ratio },
+                        progress = { animatedRatio },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(7.dp)
                             .clip(CircleShape),
-                        color = if (ratio >= 1f) {
+                        color = if (targetRatio >= 1f) {
                             BadgeGoldMid
                         } else if (isDark) {
                             BadgeEmeraldMid
@@ -689,15 +713,13 @@ private fun BadgeFilterControls(
 }
 
 /**
- * Square LeetCode-style badge card that harmonizes cleanly with both Light and Dark themes:
- * - Achieved (Dark Theme): Deep obsidian metallic card with vivid tier border & luminous halo.
- * - Achieved (Light Theme): Crisp elevated porcelain-white card with soft tier-tinted top wash,
- *   metallic tier border, vivid 3D hexagonal emblem & bold dark-ink typography.
- * - Locked (Both Themes): Clearly dimmed frosted surface with monochrome medal & muted progress bar.
+ * Square LeetCode-style badge card with staggered vault reveal, tactile spring press-and-rebound,
+ * and metallic foil sheen on achieved medals (while locked cards remain calm & dimmed).
  */
 @Composable
 private fun SquareBadgeCard(
     badge: BadgeProgress,
+    index: Int,
     isDark: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -711,6 +733,32 @@ private fun SquareBadgeCard(
     } else {
         stringResource(R.string.badges_tag_milestone)
     }
+
+    // One-shot staggered entrance cascade
+    val enterProgress = remember(badge.id) { Animatable(0f) }
+    LaunchedEffect(badge.id) {
+        delay((index.coerceAtMost(10) * 38L))
+        enterProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        )
+    }
+
+    // Tactile spring press scale + rebound
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "badge_press_scale",
+    )
+
+    val baseAlpha = if (unlocked) 1f else if (isDark) 0.55f else 0.70f
+    val enterVal = enterProgress.value
+    val combinedScale = pressScale * (0.95f + 0.05f * enterVal)
 
     val cardColor = when {
         unlocked && isDark -> BadgeVaultBgTop
@@ -727,14 +775,24 @@ private fun SquareBadgeCard(
     Surface(
         modifier = modifier
             .aspectRatio(1f)
-            .alpha(if (unlocked) 1f else if (isDark) 0.55f else 0.70f)
+            .graphicsLayer {
+                alpha = baseAlpha * enterVal
+                translationY = (1f - enterVal) * 24f
+                scaleX = combinedScale
+                scaleY = combinedScale
+            }
             .clip(MaterialTheme.shapes.large)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                role = Role.Button,
+                onClick = onClick,
+            )
             .testTag("badge_card_${badge.id}"),
         shape = MaterialTheme.shapes.large,
         color = cardColor,
         border = BorderStroke(
-            width = if (unlocked) 1.5.dp else 1.dp,
+            width = if (unlocked) (if (isPressed) 2.dp else 1.5.dp) else 1.dp,
             color = cardBorderColor,
         ),
         shadowElevation = if (unlocked) (if (isDark) 6.dp else 3.dp) else 0.dp,
@@ -763,7 +821,14 @@ private fun SquareBadgeCard(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                metal.rimMid.copy(alpha = if (isDark) 0.22f else 0.14f),
+                                metal.rimMid.copy(
+                                    alpha = when {
+                                        isDark && isPressed -> 0.34f
+                                        isDark -> 0.22f
+                                        isPressed -> 0.22f
+                                        else -> 0.14f
+                                    },
+                                ),
                                 Color.Transparent,
                             ),
                             center = Offset(size.width / 2f, size.height * 0.42f),
@@ -861,10 +926,12 @@ private fun SquareBadgeCard(
                     }
                 }
 
-                // Centered 3D Hexagonal Metallic Medal
+                // Centered 3D Hexagonal Metallic Medal (organic staggered sheen wave when achieved)
                 BadgeMedalEmblem(
                     badge = badge,
                     size = 78.dp,
+                    animateSheen = unlocked,
+                    shimmerDelayMillis = (index % 6) * 580,
                 )
 
                 // Title & bottom progress / subtitle
@@ -988,6 +1055,62 @@ private fun BadgeDetailDialog(
     val remaining = (badge.targetCount - badge.currentCount).coerceAtLeast(0)
     val percent = (badge.progressRatio * 100f).roundToInt()
 
+    // 3D collector flip-in + spring pop for achieved medals; smooth progress fill for all
+    val flipRotationY = remember(badge.id) { Animatable(if (unlocked) -72f else 0f) }
+    val medalPopScale = remember(badge.id) { Animatable(if (unlocked) 0.78f else 0.94f) }
+    val animatedDetailProgress = remember(badge.id) { Animatable(0f) }
+
+    LaunchedEffect(badge.id, unlocked) {
+        launch {
+            animatedDetailProgress.animateTo(
+                targetValue = badge.progressRatio,
+                animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing),
+            )
+        }
+        if (unlocked) {
+            launch {
+                flipRotationY.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = 0.62f,
+                        stiffness = Spring.StiffnessLow,
+                    ),
+                )
+            }
+            launch {
+                medalPopScale.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                )
+            }
+        } else {
+            medalPopScale.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+            )
+        }
+    }
+
+    // Gentle floating levitation while inspecting an achieved medal
+    val floatOffsetPx: Float = if (unlocked) {
+        val floatTransition = rememberInfiniteTransition(label = "modal_medal_float")
+        val offset by floatTransition.animateFloat(
+            initialValue = -6f,
+            targetValue = 6f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1700, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "float_y",
+        )
+        offset
+    } else {
+        0f
+    }
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier
@@ -1078,11 +1201,23 @@ private fun BadgeDetailDialog(
                     }
                 }
 
-                // Hero Medal
-                BadgeMedalEmblem(
-                    badge = badge,
-                    size = 112.dp,
-                )
+                // Hero Medal with 3D Collector Flip-In, Levitation & Sparkle Burst
+                Box(
+                    modifier = Modifier.graphicsLayer {
+                        rotationY = flipRotationY.value
+                        cameraDistance = 12f * density
+                        scaleX = medalPopScale.value
+                        scaleY = medalPopScale.value
+                        translationY = floatOffsetPx
+                    },
+                ) {
+                    BadgeMedalEmblem(
+                        badge = badge,
+                        size = 112.dp,
+                        animateSheen = unlocked,
+                        showcaseBurst = unlocked,
+                    )
+                }
 
                 // Title & subtitle
                 Column(
@@ -1168,7 +1303,7 @@ private fun BadgeDetailDialog(
                         }
 
                         LinearProgressIndicator(
-                            progress = { badge.progressRatio },
+                            progress = { animatedDetailProgress.value },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)

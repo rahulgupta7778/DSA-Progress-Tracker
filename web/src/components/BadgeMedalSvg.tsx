@@ -95,17 +95,24 @@ export function getTierGlowRgba(tier: BadgeTier): string {
 
 /**
  * Custom LeetCode-inspired 3D faceted hexagonal metallic badge emblem.
- * Renders vivid machined metallic gradients + specular sheen when achieved,
- * and a theme-native frosted silver (light) or muted slate (dark) medallion when locked.
+ * - Achieved: Rich machined metallic gradients, ambient breathing aura, periodic diagonal foil sheen,
+ *   and optional celebratory showcase burst (expanding ring + corner metallic sparkles).
+ * - Locked: Theme-native frosted silver (Light) or muted slate (Dark) medallion, completely calm & still.
  */
 export function BadgeMedalSvg({
   badge,
   size = 88,
   isDark = false,
+  animateSheen = true,
+  shimmerDelayMs = 0,
+  showcaseBurst = false,
 }: {
   badge: BadgeProgress;
   size?: number;
   isDark?: boolean;
+  animateSheen?: boolean;
+  shimmerDelayMs?: number;
+  showcaseBurst?: boolean;
 }) {
   const uid = useId().replace(/:/g, '');
   const metal = UNLOCKED_METALS[badge.tier];
@@ -137,7 +144,7 @@ export function BadgeMedalSvg({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
-      className="select-none shrink-0"
+      className="select-none shrink-0 overflow-visible"
     >
       <defs>
         <linearGradient id={`rim-${uid}`} x1="16" y1="8" x2="104" y2="112" gradientUnits="userSpaceOnUse">
@@ -157,6 +164,17 @@ export function BadgeMedalSvg({
           <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
         </linearGradient>
 
+        <linearGradient id={`sweep-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="45%" stopColor="#FFFFFF" stopOpacity="0.46" />
+          <stop offset="55%" stopColor={metal.rimLight} stopOpacity="0.52" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        </linearGradient>
+
+        <clipPath id={`hex-clip-${uid}`}>
+          <polygon points="60,7 106,33.5 106,86.5 60,113 14,86.5 14,33.5" />
+        </clipPath>
+
         {isUnlocked && (
           <radialGradient id={`aura-${uid}`} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor={metal.rimMid} stopOpacity={isDark ? 0.42 : 0.24} />
@@ -165,8 +183,57 @@ export function BadgeMedalSvg({
         )}
       </defs>
 
+      {/* Celebratory radiant ring ripple + corner sparkles for Detail Modal & Unlock Toast */}
+      {isUnlocked && showcaseBurst && (
+        <g>
+          <circle
+            cx="60"
+            cy="60"
+            r="46"
+            stroke={metal.rimMid}
+            strokeWidth="2.4"
+            className="animate-badge-ring"
+          />
+          <circle
+            cx="60"
+            cy="60"
+            r="40"
+            stroke={metal.rimLight}
+            strokeWidth="1.5"
+            className="animate-badge-ring"
+            style={{ animationDelay: '130ms' }}
+          />
+          {[
+            { cx: 14, cy: 20, d: '80ms', s: 1 },
+            { cx: 106, cy: 22, d: '160ms', s: 0.9 },
+            { cx: 108, cy: 96, d: '220ms', s: 0.85 },
+            { cx: 14, cy: 94, d: '260ms', s: 0.8 },
+          ].map((sp, i) => (
+            <g
+              key={i}
+              transform={`translate(${sp.cx}, ${sp.cy}) scale(${sp.s})`}
+            >
+              <path
+                d="M0,-7 L1.8,-1.8 L7,0 L1.8,1.8 L0,7 L-1.8,1.8 L-7,0 L-1.8,-1.8 Z"
+                fill={metal.rimLight}
+                className="animate-badge-sparkle"
+                style={{ animationDelay: sp.d }}
+              />
+            </g>
+          ))}
+        </g>
+      )}
+
       {/* Ambient luminous halo behind achieved badges */}
-      {isUnlocked && <circle cx="60" cy="60" r="56" fill={`url(#aura-${uid})`} />}
+      {isUnlocked && (
+        <circle
+          cx="60"
+          cy="60"
+          r="56"
+          fill={`url(#aura-${uid})`}
+          className={animateSheen ? 'animate-badge-aura' : undefined}
+        />
+      )}
 
       {/* Outer beveled hexagon (LeetCode signature silhouette) */}
       <polygon
@@ -249,6 +316,25 @@ export function BadgeMedalSvg({
       >
         {subCaption}
       </text>
+
+      {/* Periodic diagonal metallic foil shimmer sweep (achieved medals only) */}
+      {isUnlocked && animateSheen && (
+        <g clipPath={`url(#hex-clip-${uid})`}>
+          <g
+            className="animate-badge-sheen"
+            style={{ animationDelay: `${shimmerDelayMs}ms` }}
+          >
+            <rect
+              x="42"
+              y="-24"
+              width="34"
+              height="168"
+              fill={`url(#sweep-${uid})`}
+              transform="rotate(24 60 60)"
+            />
+          </g>
+        </g>
+      )}
 
       {/* Bottom vertex lock badge when not unlocked */}
       {!isUnlocked && (
