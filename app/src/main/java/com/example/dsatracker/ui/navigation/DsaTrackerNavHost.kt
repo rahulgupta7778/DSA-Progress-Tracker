@@ -39,6 +39,8 @@ import com.example.dsatracker.di.AppContainer
 import com.example.dsatracker.domain.model.BadgeUnlockEvent
 import com.example.dsatracker.ui.StartupDestination
 import com.example.dsatracker.ui.components.BadgeUnlockToastOverlay
+import com.example.dsatracker.ui.screens.badges.BadgesScreen
+import com.example.dsatracker.ui.screens.badges.BadgesViewModel
 import com.example.dsatracker.ui.screens.dashboard.DashboardScreen
 import com.example.dsatracker.ui.screens.dashboard.DashboardViewModel
 import com.example.dsatracker.ui.screens.onboarding.AccountCreationScreen
@@ -383,6 +385,21 @@ fun DsaTrackerNavHost(
                         )
                     }
 
+                    composable(ScreenRoutes.ROUTE_BADGES) {
+                        val viewModel: BadgesViewModel = viewModel(
+                            factory = BadgesViewModel.factory(
+                                userRepository = appContainer.userRepository,
+                                progressRepository = appContainer.progressRepository,
+                            ),
+                        )
+                        BadgesScreen(
+                            viewModel = viewModel,
+                            onOpenPhase = { phaseName ->
+                                navController.navigate(ScreenRoutes.roadmapPhaseRoute(phaseName))
+                            },
+                        )
+                    }
+
                     composable(ScreenRoutes.ROUTE_PROFILE) {
                         val viewModel: ProfileViewModel = viewModel(
                             factory = ProfileViewModel.factory(
@@ -391,7 +408,6 @@ fun DsaTrackerNavHost(
                                 syncRepository = appContainer.syncRepository,
                                 backupRepository = appContainer.backupRepository,
                                 appUpdateChecker = appContainer.appUpdateChecker,
-                                progressRepository = appContainer.progressRepository,
                             ),
                         )
                         ProfileScreen(
@@ -401,17 +417,6 @@ fun DsaTrackerNavHost(
                                     popUpTo(navController.graph.id) { inclusive = true }
                                     launchSingleTop = true
                                 }
-                            },
-                            onOpenPhase = { phaseName ->
-                                navController.navigate(ScreenRoutes.roadmapPhaseRoute(phaseName))
-                            },
-                            onOpenTopic = { phaseName, topicName ->
-                                navController.navigate(
-                                    ScreenRoutes.roadmapTopicRoute(
-                                        phaseName = phaseName,
-                                        topicName = topicName,
-                                    ),
-                                )
                             },
                         )
                     }

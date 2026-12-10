@@ -103,9 +103,7 @@ export function detectCompletionMilestone(
         ? 'roadmap'
         : primary.category === 'PHASE'
           ? 'phase'
-          : primary.category === 'TOPIC'
-            ? 'topic'
-            : 'milestone';
+          : 'milestone';
 
     const extraText =
       badgeUnlock.additionalCount > 0

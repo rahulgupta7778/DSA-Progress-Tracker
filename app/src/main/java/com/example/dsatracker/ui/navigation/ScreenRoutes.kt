@@ -4,9 +4,11 @@ import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Person
@@ -19,6 +21,7 @@ object ScreenRoutes {
     const val ROUTE_HOME = "home"
     const val ROUTE_ROADMAP = "roadmap"
     const val ROUTE_PROGRESS = "progress"
+    const val ROUTE_BADGES = "badges"
     const val ROUTE_PROFILE = "profile"
 
     const val ARG_PHASE = "phaseHex"
@@ -73,6 +76,13 @@ enum class MainNavDestination(
         selectedIcon = Icons.Filled.Insights,
         unselectedIcon = Icons.Outlined.Insights,
         testTag = "nav_item_progress",
+    ),
+    BADGES(
+        route = ScreenRoutes.ROUTE_BADGES,
+        labelRes = R.string.nav_badges,
+        selectedIcon = Icons.Filled.EmojiEvents,
+        unselectedIcon = Icons.Outlined.EmojiEvents,
+        testTag = "nav_item_badges",
     ),
     PROFILE(
         route = ScreenRoutes.ROUTE_PROFILE,

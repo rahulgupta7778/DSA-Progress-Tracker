@@ -6,7 +6,7 @@ import {
 } from './models';
 import type { ProblemId } from './bigintJson';
 
-export type BadgeCategory = 'MILESTONE' | 'PHASE' | 'TOPIC';
+export type BadgeCategory = 'MILESTONE' | 'PHASE';
 
 export type BadgeTier = 'BRONZE' | 'COBALT' | 'EMERALD' | 'GOLD';
 
@@ -14,6 +14,7 @@ export interface BadgeProgress {
   readonly id: string;
   readonly category: BadgeCategory;
   readonly tier: BadgeTier;
+  readonly emblemCode: string;
   readonly title: string;
   readonly subtitle: string;
   readonly currentCount: number;
@@ -21,7 +22,6 @@ export interface BadgeProgress {
   readonly progressRatio: number;
   readonly isUnlocked: boolean;
   readonly filterPhase: string | null;
-  readonly filterTopic: string | null;
 }
 
 export interface BadgeCollectionSummary {
@@ -145,7 +145,7 @@ function countSolvedProblems(
 
 /**
  * Pure deterministic badge evaluator backed exclusively by authentic roadmap
- * items and real user progress records. Zero fabricated counts or mock unlocks.
+ * items and real user progress records (7 Solved Milestones + 9 Phase Mastery = 16 badges).
  */
 export function evaluateBadgeCollection(
   masterProblems: readonly MasterProblem[],
@@ -168,6 +168,7 @@ export function evaluateBadgeCollection(
         id: `milestone:${spec.threshold}`,
         category: 'MILESTONE',
         tier: spec.tier,
+        emblemCode: String(spec.threshold),
         title: spec.title,
         subtitle: spec.subtitle,
         currentCount: clampedCurrent,
@@ -175,7 +176,6 @@ export function evaluateBadgeCollection(
         progressRatio: Math.min(1, clampedCurrent / spec.threshold),
         isUnlocked: totalSolved >= spec.threshold,
         filterPhase: null,
-        filterTopic: null,
       });
     }
   }
@@ -186,6 +186,7 @@ export function evaluateBadgeCollection(
     id: 'milestone:roadmap',
     category: 'MILESTONE',
     tier: 'GOLD',
+    emblemCode: String(totalProblems),
     title: 'Roadmap Finisher',
     subtitle: `Solve all ${totalProblems} roadmap problems`,
     currentCount: clampedRoadmapCurrent,
@@ -193,16 +194,11 @@ export function evaluateBadgeCollection(
     progressRatio: Math.min(1, clampedRoadmapCurrent / totalProblems),
     isUnlocked: totalSolved >= totalProblems,
     filterPhase: null,
-    filterTopic: null,
   });
 
   // 2. Phase Mastery Badges (derived dynamically in original roadmap order)
   const phaseOrder: string[] = [];
   const phaseStats = new Map<string, { total: number; done: number }>();
-
-  // 3. Topic Mastery Badges (derived dynamically in original roadmap order)
-  const topicOrder: string[] = [];
-  const topicStats = new Map<string, { phase: string; topic: string; total: number; done: number }>();
 
   for (const problem of masterProblems) {
     const isDone =
@@ -219,18 +215,6 @@ export function evaluateBadgeCollection(
       entry.total += 1;
       if (isDone) entry.done += 1;
     }
-
-    if (problem.topic.trim().length > 0) {
-      const topicKey = `${problem.phase}::${problem.topic}`;
-      let entry = topicStats.get(topicKey);
-      if (!entry) {
-        entry = { phase: problem.phase, topic: problem.topic, total: 0, done: 0 };
-        topicStats.set(topicKey, entry);
-        topicOrder.push(topicKey);
-      }
-      entry.total += 1;
-      if (isDone) entry.done += 1;
-    }
   }
 
   phaseOrder.forEach((rawPhase, idx) => {
@@ -241,6 +225,7 @@ export function evaluateBadgeCollection(
       id: `phase:${phaseNumber}:${slugify(rawPhase)}`,
       category: 'PHASE',
       tier: 'COBALT',
+      emblemCode: `P${phaseNumber}`,
       title: `Phase ${phaseNumber} Master`,
       subtitle: formatPhaseSubtitle(rawPhase),
       currentCount: stats.done,
@@ -248,25 +233,6 @@ export function evaluateBadgeCollection(
       progressRatio: Math.min(1, stats.done / stats.total),
       isUnlocked: stats.done >= stats.total,
       filterPhase: rawPhase,
-      filterTopic: null,
-    });
-  });
-
-  topicOrder.forEach((topicKey) => {
-    const stats = topicStats.get(topicKey);
-    if (!stats || stats.total === 0) return;
-    badges.push({
-      id: `topic:${slugify(stats.topic)}`,
-      category: 'TOPIC',
-      tier: 'EMERALD',
-      title: `${stats.topic} Master`,
-      subtitle: `Complete all ${stats.total} ${stats.topic} problems`,
-      currentCount: stats.done,
-      targetCount: stats.total,
-      progressRatio: Math.min(1, stats.done / stats.total),
-      isUnlocked: stats.done >= stats.total,
-      filterPhase: stats.phase || null,
-      filterTopic: stats.topic,
     });
   });
 
@@ -274,7 +240,6 @@ export function evaluateBadgeCollection(
   const totalCount = badges.length;
   const completionPercent = totalCount > 0 ? Math.round((unlockedCount / totalCount) * 100) : 0;
 
-  // Closest locked badge: highest progressRatio, tie-broken by fewest remaining problems
   let closestNextBadge: BadgeProgress | null = null;
   for (const badge of badges) {
     if (badge.isUnlocked || badge.targetCount <= 0) continue;
@@ -303,9 +268,8 @@ export function evaluateBadgeCollection(
 }
 
 function badgePriorityRank(badge: BadgeProgress): number {
-  if (badge.id === 'milestone:roadmap') return 4;
-  if (badge.category === 'PHASE') return 3;
-  if (badge.category === 'MILESTONE') return 2;
+  if (badge.id === 'milestone:roadmap') return 3;
+  if (badge.category === 'PHASE') return 2;
   return 1;
 }
 

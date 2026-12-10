@@ -7,7 +7,6 @@ import kotlin.math.roundToInt
 enum class BadgeCategory {
     MILESTONE,
     PHASE,
-    TOPIC,
 }
 
 enum class BadgeTier {
@@ -21,6 +20,7 @@ data class BadgeProgress(
     val id: String,
     val category: BadgeCategory,
     val tier: BadgeTier,
+    val emblemCode: String,
     val title: String,
     val subtitle: String,
     val currentCount: Int,
@@ -28,7 +28,6 @@ data class BadgeProgress(
     val progressRatio: Float,
     val isUnlocked: Boolean,
     val filterPhase: String? = null,
-    val filterTopic: String? = null,
 )
 
 data class BadgeCollectionSummary(
@@ -51,7 +50,8 @@ data class BadgeUnlockEvent(
 
 /**
  * Pure deterministic badge evaluator backed solely by authentic master roadmap problems
- * and real user progress records. Mirrored identically with the Web badge evaluator.
+ * and real user progress records (7 Solved Milestones + 9 Phase Mastery = 16 badges).
+ * Mirrored identically with the Web badge evaluator.
  */
 object BadgeEvaluator {
 
@@ -88,11 +88,6 @@ object BadgeEvaluator {
         val phaseTotals = HashMap<String, Int>()
         val phaseDones = HashMap<String, Int>()
 
-        val topicOrder = ArrayList<String>()
-        val topicMeta = HashMap<String, Pair<String, String>>()
-        val topicTotals = HashMap<String, Int>()
-        val topicDones = HashMap<String, Int>()
-
         for (problem in masterProblems) {
             val isDone = problem.problemId == extraDoneProblemId ||
                 (progressMap[problem.problemId]?.status ?: ProblemStatus.NOT_ATTEMPTED) == ProblemStatus.DONE
@@ -109,23 +104,9 @@ object BadgeEvaluator {
                     phaseDones[problem.phase] = (phaseDones[problem.phase] ?: 0) + 1
                 }
             }
-
-            if (problem.topic.isNotBlank()) {
-                val topicKey = "${problem.phase}::${problem.topic}"
-                if (!topicTotals.containsKey(topicKey)) {
-                    topicOrder.add(topicKey)
-                    topicMeta[topicKey] = problem.phase to problem.topic
-                    topicTotals[topicKey] = 0
-                    topicDones[topicKey] = 0
-                }
-                topicTotals[topicKey] = (topicTotals[topicKey] ?: 0) + 1
-                if (isDone) {
-                    topicDones[topicKey] = (topicDones[topicKey] ?: 0) + 1
-                }
-            }
         }
 
-        val badges = ArrayList<BadgeProgress>(fixedSolvedMilestones.size + 1 + phaseOrder.size + topicOrder.size)
+        val badges = ArrayList<BadgeProgress>(fixedSolvedMilestones.size + 1 + phaseOrder.size)
 
         // 1. Solved Count Milestones (1, 10, 25, 50, 100, 250, 502)
         for (spec in fixedSolvedMilestones) {
@@ -136,6 +117,7 @@ object BadgeEvaluator {
                         id = "milestone:${spec.threshold}",
                         category = BadgeCategory.MILESTONE,
                         tier = spec.tier,
+                        emblemCode = spec.threshold.toString(),
                         title = spec.title,
                         subtitle = spec.subtitle,
                         currentCount = current,
@@ -154,6 +136,7 @@ object BadgeEvaluator {
                 id = "milestone:roadmap",
                 category = BadgeCategory.MILESTONE,
                 tier = BadgeTier.GOLD,
+                emblemCode = totalProblems.toString(),
                 title = "Roadmap Finisher",
                 subtitle = "Solve all $totalProblems roadmap problems",
                 currentCount = roadmapCurrent,
@@ -174,6 +157,7 @@ object BadgeEvaluator {
                     id = "phase:$phaseNumber:${slugify(rawPhase)}",
                     category = BadgeCategory.PHASE,
                     tier = BadgeTier.COBALT,
+                    emblemCode = "P$phaseNumber",
                     title = "Phase $phaseNumber Master",
                     subtitle = formatPhaseSubtitle(rawPhase),
                     currentCount = done,
@@ -181,30 +165,6 @@ object BadgeEvaluator {
                     progressRatio = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f),
                     isUnlocked = done >= total,
                     filterPhase = rawPhase,
-                    filterTopic = null,
-                ),
-            )
-        }
-
-        // 3. Topic Mastery Badges (all 23 authentic roadmap topics)
-        for (topicKey in topicOrder) {
-            val total = topicTotals[topicKey] ?: 0
-            if (total <= 0) continue
-            val done = topicDones[topicKey] ?: 0
-            val (phaseName, topicName) = topicMeta[topicKey] ?: continue
-            badges.add(
-                BadgeProgress(
-                    id = "topic:${slugify(topicName)}",
-                    category = BadgeCategory.TOPIC,
-                    tier = BadgeTier.EMERALD,
-                    title = "$topicName Master",
-                    subtitle = "Complete all $total $topicName problems",
-                    currentCount = done,
-                    targetCount = total,
-                    progressRatio = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f),
-                    isUnlocked = done >= total,
-                    filterPhase = phaseName.takeIf { it.isNotBlank() },
-                    filterTopic = topicName,
                 ),
             )
         }
@@ -293,9 +253,8 @@ object BadgeEvaluator {
     }
 
     private fun priorityRank(badge: BadgeProgress): Int = when {
-        badge.id == "milestone:roadmap" -> 4
-        badge.category == BadgeCategory.PHASE -> 3
-        badge.category == BadgeCategory.MILESTONE -> 2
+        badge.id == "milestone:roadmap" -> 3
+        badge.category == BadgeCategory.PHASE -> 2
         else -> 1
     }
 

@@ -10,6 +10,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ProblemsPage } from './pages/ProblemsPage';
 import { RevisitPage } from './pages/RevisitPage';
 import { BackupPage } from './pages/BackupPage';
+import { BadgesPage } from './pages/BadgesPage';
 import { ProfilePage } from './pages/ProfilePage';
 
 function AppRoutes() {
@@ -57,6 +58,7 @@ function AppRoutes() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/problems" element={<ProblemsPage />} />
         <Route path="/revisit" element={<RevisitPage />} />
+        <Route path="/badges" element={<BadgesPage />} />
         <Route path="/backup" element={<BackupPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

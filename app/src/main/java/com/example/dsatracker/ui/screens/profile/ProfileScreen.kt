@@ -39,8 +39,6 @@ import kotlinx.coroutines.launch
 fun ProfileScreen(
     viewModel: ProfileViewModel,
     onSignedOut: () -> Unit,
-    onOpenPhase: (String) -> Unit = {},
-    onOpenTopic: (phaseName: String, topicName: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -187,21 +185,6 @@ fun ProfileScreen(
                     onChangePassword = viewModel::openChangePasswordDialog,
                     onSignOut = viewModel::signOut,
                 )
-            }
-
-            if (currentUser != null) {
-                item(key = "badges_header") {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    SectionHeader(title = stringResource(R.string.profile_section_badges))
-                }
-
-                item(key = "badges_card") {
-                    ProfileBadgesCard(
-                        summary = uiState.badgeSummary,
-                        onOpenPhase = onOpenPhase,
-                        onOpenTopic = onOpenTopic,
-                    )
-                }
             }
 
             if (currentUser?.isCloudLinked == true && uiState.syncStatus.status != SyncStatus.LOCAL_ONLY) {

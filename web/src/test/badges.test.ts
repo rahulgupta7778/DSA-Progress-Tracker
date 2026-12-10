@@ -42,21 +42,21 @@ function makeDoneRecord(problemId: ProblemId, status: ProblemStatus = 'Done'): U
 describe('Authentic Milestone Badge System (Web)', () => {
   const authenticProblems = loadAuthenticMasterProblems();
 
-  it('produces exact 39 badges (7 milestones, 9 phases, 23 topics) from the authentic 502-problem roadmap', () => {
+  it('produces exact 16 badges (7 milestones, 9 phases, no topic badges) from the authentic 502-problem roadmap', () => {
     const summary = evaluateBadgeCollection(authenticProblems, new Map());
 
     expect(authenticProblems).toHaveLength(502);
-    expect(summary.totalCount).toBe(39);
+    expect(summary.totalCount).toBe(16);
     expect(summary.unlockedCount).toBe(0);
     expect(summary.completionPercent).toBe(0);
 
     const milestones = summary.badges.filter((b) => b.category === 'MILESTONE');
     const phases = summary.badges.filter((b) => b.category === 'PHASE');
-    const topics = summary.badges.filter((b) => b.category === 'TOPIC');
 
     expect(milestones.map((b) => b.targetCount)).toEqual([1, 10, 25, 50, 100, 250, 502]);
+    expect(milestones.map((b) => b.emblemCode)).toEqual(['1', '10', '25', '50', '100', '250', '502']);
     expect(phases).toHaveLength(9);
-    expect(topics).toHaveLength(23);
+    expect(phases.map((b) => b.emblemCode)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9']);
 
     // At 0 solved, closest badge should be First Step (0 / 1)
     expect(summary.closestNextBadge?.id).toBe('milestone:1');
@@ -93,13 +93,12 @@ describe('Authentic Milestone Badge System (Web)', () => {
     expect(summaryReverted.unlockedCount).toBe(0);
   });
 
-  it('coalesces simultaneous Topic + Phase mastery unlocks and prioritizes Phase Mastery', () => {
-    // Phase 4 (OOPS) has 6 problems in a single topic -> completing the 6th unlocks both OOPS Master & Phase 4 Master
+  it('unlocks Phase 4 Master cleanly when all 6 OOPS problems in Phase 4 are solved', () => {
+    // Phase 4 (OOPS) has 6 problems -> completing the 6th unlocks Phase 4 Master (no topic badge)
     const oopsProblems = authenticProblems.filter((p) => p.topic === 'OOPS');
     expect(oopsProblems).toHaveLength(6);
 
     const progressBefore = new Map<ProblemId, UserProgressRecord>();
-    // Mark first 5 OOPS problems Done
     for (const p of oopsProblems.slice(0, 5)) {
       progressBefore.set(p.problemId, makeDoneRecord(p.problemId, 'Done'));
     }
@@ -109,11 +108,11 @@ describe('Authentic Milestone Badge System (Web)', () => {
     expect(unlock).not.toBeNull();
     expect(unlock?.primaryBadge.category).toBe('PHASE');
     expect(unlock?.primaryBadge.title).toBe('Phase 4 Master');
-    expect(unlock?.additionalCount).toBe(1);
-    expect(unlock?.unlockedBadges.map((b) => b.title)).toContain('OOPS Master');
+    expect(unlock?.primaryBadge.emblemCode).toBe('P4');
+    expect(unlock?.additionalCount).toBe(0);
   });
 
-  it('unlocks all 39 badges at 502/502 and prioritizes Roadmap Finisher on final completion', () => {
+  it('unlocks all 16 badges at 502/502 and prioritizes Roadmap Finisher on final completion', () => {
     const progressBefore = new Map<ProblemId, UserProgressRecord>();
     for (const p of authenticProblems.slice(0, 501)) {
       progressBefore.set(p.problemId, makeDoneRecord(p.problemId, 'Done'));
@@ -123,11 +122,11 @@ describe('Authentic Milestone Badge System (Web)', () => {
 
     expect(unlock?.primaryBadge.id).toBe('milestone:roadmap');
     expect(unlock?.primaryBadge.title).toBe('Roadmap Finisher');
-    expect(unlock?.additionalCount).toBeGreaterThanOrEqual(2);
+    expect(unlock?.additionalCount).toBe(1); // Phase 9 Master unlocked alongside Roadmap Finisher
 
     progressBefore.set(last.problemId, makeDoneRecord(last.problemId, 'Done'));
     const full = evaluateBadgeCollection(authenticProblems, progressBefore);
-    expect(full.unlockedCount).toBe(39);
+    expect(full.unlockedCount).toBe(16);
     expect(full.completionPercent).toBe(100);
     expect(full.closestNextBadge).toBeNull();
   });

@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   Smartphone,
   Sun,
+  Trophy,
   User,
   X,
 } from 'lucide-react';
@@ -29,6 +30,7 @@ export function AppLayout() {
     masterProblems,
     quarantinedEdits,
     analytics,
+    badgeSummary,
     syncStatus,
     authExpiredMessage,
     syncNow,
@@ -88,6 +90,12 @@ export function AppLayout() {
       label: 'Revisit Queue',
       icon: BookmarkCheck,
       badge: analytics.revisitActionableCount > 0 ? String(analytics.revisitActionableCount) : undefined,
+    },
+    {
+      to: '/badges',
+      label: 'Badges',
+      icon: Trophy,
+      badge: badgeSummary.totalCount > 0 ? `${badgeSummary.unlockedCount}/${badgeSummary.totalCount}` : undefined,
     },
     { to: '/backup', label: 'Backup & Restore', icon: HardDriveDownload },
     { to: '/profile', label: 'Profile', icon: User },
