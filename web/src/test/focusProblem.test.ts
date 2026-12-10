@@ -13,7 +13,7 @@ function makeProblem(
     problemId: id as ProblemId,
     orderIndex: serialNo - 1,
     serialNo,
-    subSerialNo: '',
+    subSerialNo: String(serialNo),
     phase,
     topic,
     subtopic: 'Core',
@@ -98,6 +98,7 @@ describe('Up Next Focus Selector & Completion Milestones (Web)', () => {
     // Single problem
     const single = detectCompletionMilestone(p1, problems, new Map(), 'Done');
     expect(single?.kind).toBe('problem');
+    expect(single?.subtitle).toBe('#1 Problem 1');
 
     // Topic completed (101 + 102 in Arrays)
     const beforeTopic = new Map<ProblemId, UserProgressRecord>([

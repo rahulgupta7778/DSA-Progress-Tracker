@@ -297,8 +297,7 @@ export function DashboardPage() {
 
                 <div>
                   <p className="text-xs font-mono-code" style={{ color: 'var(--text-secondary)' }}>
-                    #{upNext.problem.serialNo}
-                    {upNext.problem.subSerialNo} &bull; {upNext.problem.phase}
+                    #{upNext.problem.serialNo} &bull; {upNext.problem.phase}
                   </p>
                   <h2 className="mt-1 text-base font-bold leading-snug line-clamp-2">
                     {upNext.problem.problemName}

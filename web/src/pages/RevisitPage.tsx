@@ -164,10 +164,7 @@ export function RevisitPage() {
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    <span className="font-mono-code">
-                      #{problem.serialNo}
-                      {problem.subSerialNo}
-                    </span>
+                    <span className="font-mono-code">#{problem.serialNo}</span>
                     <span>&bull;</span>
                     <span>{problem.topic}</span>
                     <PlatformBadge platform={problem.platform} />

@@ -56,7 +56,7 @@ const SAMPLE_PROBLEMS: MasterProblem[] = [
   {
     problemId: PID_1,
     serialNo: 1,
-    subSerialNo: '',
+    subSerialNo: '1',
     phase: 'Phase 1',
     topic: 'Arrays',
     subtopic: 'Two Pointers',
@@ -69,7 +69,7 @@ const SAMPLE_PROBLEMS: MasterProblem[] = [
   {
     problemId: PID_2,
     serialNo: 2,
-    subSerialNo: 'a',
+    subSerialNo: '2',
     phase: 'Phase 1',
     topic: 'Arrays',
     subtopic: 'Sliding Window',
@@ -82,7 +82,7 @@ const SAMPLE_PROBLEMS: MasterProblem[] = [
   {
     problemId: PID_3,
     serialNo: 3,
-    subSerialNo: '',
+    subSerialNo: '1',
     phase: 'Phase 2',
     topic: 'Graphs',
     subtopic: 'Shortest Path',
@@ -95,7 +95,7 @@ const SAMPLE_PROBLEMS: MasterProblem[] = [
   {
     problemId: PID_4,
     serialNo: 4,
-    subSerialNo: '',
+    subSerialNo: '1',
     phase: 'Phase 3',
     topic: 'Dynamic Programming',
     subtopic: 'Trees',
@@ -108,7 +108,7 @@ const SAMPLE_PROBLEMS: MasterProblem[] = [
   {
     problemId: PID_5,
     serialNo: 5,
-    subSerialNo: '',
+    subSerialNo: '2',
     phase: 'Phase 3',
     topic: 'Dynamic Programming',
     subtopic: 'Knapsack',
@@ -281,13 +281,20 @@ describe('Phase 12 Analytics, Search, Filters, and Sorting Parity', () => {
   });
 
   it('filters by name, serial, topic, subtopic, platform, difficulty, status, revisit, notes, and sorts consistently', () => {
-    // Serial search with leading '#'
+    // Exact serial search with leading '#' matches only actual serialNo (not serialNo+subSerialNo)
     expect(
       filterAndSortProblems(SAMPLE_PROBLEMS, progressMap, {
         ...DEFAULT_PROBLEM_FILTERS,
-        search: '#2a',
+        search: '#2',
       }).map((p) => p.problemName),
     ).toEqual(['Best Time to Buy and Sell Stock']);
+
+    expect(
+      filterAndSortProblems(SAMPLE_PROBLEMS, progressMap, {
+        ...DEFAULT_PROBLEM_FILTERS,
+        search: '#11',
+      }),
+    ).toEqual([]);
 
     // Subtopic + platform + revisit combined filter
     expect(

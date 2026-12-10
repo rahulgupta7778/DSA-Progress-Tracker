@@ -794,7 +794,6 @@ const ProblemTableRow = React.memo(function ProblemTableRow({
         style={{ color: 'var(--text-secondary)' }}
       >
         {problem.serialNo}
-        {problem.subSerialNo}
       </td>
 
       <td className={`${cellPad} align-middle`}>

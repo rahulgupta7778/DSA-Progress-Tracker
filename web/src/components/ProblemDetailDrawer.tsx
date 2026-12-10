@@ -91,10 +91,7 @@ export function ProblemDetailDrawer({
         >
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
-              <span className="font-mono-code font-medium">
-                #{problem.serialNo}
-                {problem.subSerialNo}
-              </span>
+              <span className="font-mono-code font-medium">#{problem.serialNo}</span>
               <span>&bull;</span>
               <span>{problem.phase}</span>
             </div>
@@ -289,6 +286,12 @@ export function ProblemDetailDrawer({
               color: 'var(--text-secondary)',
             }}
           >
+            {problem.subSerialNo.trim().length > 0 && (
+              <div className="flex justify-between gap-2">
+                <span>Topic Question #</span>
+                <span className="font-mono-code">{problem.subSerialNo}</span>
+              </div>
+            )}
             <div className="flex justify-between gap-2">
               <span>Problem ID (64-bit)</span>
               <span className="font-mono-code">{problem.problemId}</span>

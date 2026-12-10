@@ -163,7 +163,7 @@ export function SupersededEditsBanner({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold">
                     {problem
-                      ? `${problem.serialNo}${problem.subSerialNo}. ${problem.problemName}`
+                      ? `${problem.serialNo}. ${problem.problemName}`
                       : `Problem #${edit.problemId}`}
                   </span>
                   <span className="font-mono-code text-[11px]" style={{ color: 'var(--text-secondary)' }}>

@@ -122,6 +122,6 @@ export function detectCompletionMilestone(
   return {
     kind: 'problem',
     title: 'Marked Done',
-    subtitle: `#${problem.serialNo}${problem.subSerialNo} ${problem.problemName}`,
+    subtitle: `#${problem.serialNo} ${problem.problemName}`,
   };
 }

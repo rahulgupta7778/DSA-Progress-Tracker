@@ -79,15 +79,20 @@ export function filterAndSortProblems(
     if (criteria.onlyWithNotes && notes.trim().length === 0) return false;
 
     if (normalizedQuery) {
-      const serialText = `${problem.serialNo}${problem.subSerialNo}`.toLowerCase();
-      const matches =
-        problem.problemName.toLowerCase().includes(normalizedQuery) ||
-        problem.topic.toLowerCase().includes(normalizedQuery) ||
-        problem.subtopic.toLowerCase().includes(normalizedQuery) ||
-        problem.phase.toLowerCase().includes(normalizedQuery) ||
-        serialText.includes(normalizedQuery) ||
-        notes.toLowerCase().includes(normalizedQuery);
-      if (!matches) return false;
+      const serialText = String(problem.serialNo);
+      const isExactHashSerialQuery = query.startsWith('#') && /^\d+$/.test(normalizedQuery);
+      if (isExactHashSerialQuery) {
+        if (serialText !== normalizedQuery) return false;
+      } else {
+        const matches =
+          problem.problemName.toLowerCase().includes(normalizedQuery) ||
+          problem.topic.toLowerCase().includes(normalizedQuery) ||
+          problem.subtopic.toLowerCase().includes(normalizedQuery) ||
+          problem.phase.toLowerCase().includes(normalizedQuery) ||
+          serialText.includes(normalizedQuery) ||
+          notes.toLowerCase().includes(normalizedQuery);
+        if (!matches) return false;
+      }
     }
 
     return true;
