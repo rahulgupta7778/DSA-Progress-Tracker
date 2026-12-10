@@ -4,6 +4,7 @@ import com.example.dsatracker.data.dao.SyncDao
 import com.example.dsatracker.data.dao.UserDao
 import com.example.dsatracker.data.dao.UserProgressDao
 import com.example.dsatracker.data.entities.UserEntity
+import com.example.dsatracker.data.entities.UserSyncStateEntity
 import com.example.dsatracker.data.preferences.AppPreferencesDataStore
 import com.example.dsatracker.data.remote.SupabaseAuthGateway
 import com.example.dsatracker.data.security.PasswordHasher
@@ -122,11 +123,34 @@ class UserRepositoryImpl(
                 cloudCoordinator.restoreCloudSessionIfAvailable(ignoreExplicitSignOut = false)
             }.getOrNull()
             val err = result?.exceptionOrNull()
-            if (err is AccountException.AccessRevoked) {
-                revokedReason = err.message
-                val storedId = runCatching { preferencesDataStore.activeUserId.first() }.getOrNull()
-                val localUser = storedId?.let { userDao.getUserById(it) } ?: userDao.getLatestUser()
-                revokedUserId = localUser?.userId
+            when (err) {
+                is AccountException.AccessRevoked -> {
+                    revokedReason = err.message
+                    val storedId = runCatching { preferencesDataStore.activeUserId.first() }.getOrNull()
+                    val localUser = storedId?.let { userDao.getUserById(it) } ?: userDao.getLatestUser()
+                    revokedUserId = localUser?.userId
+                }
+
+                is AccountException.UnauthenticatedCloudSession -> {
+                    val storedId = runCatching { preferencesDataStore.activeUserId.first() }.getOrNull()
+                    val localUser = storedId?.let { userDao.getUserById(it) }
+                    if (localUser != null && !localUser.supabaseUserId.isNullOrBlank()) {
+                        val reason = err.message?.takeIf { it.isNotBlank() }
+                            ?: "Your cloud session expired. Sign in again to synchronize."
+                        runCatching {
+                            val existing = syncDao?.getSyncStateForUser(localUser.userId)
+                                ?: UserSyncStateEntity(userId = localUser.userId)
+                            syncDao?.upsertSyncState(
+                                existing.copy(
+                                    lastSyncError = reason,
+                                    authExpired = true,
+                                ),
+                            )
+                        }
+                    }
+                }
+
+                else -> Unit
             }
         }
         val reason = revokedReason

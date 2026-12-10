@@ -259,7 +259,9 @@ internal class CloudAccountCoordinator(
             .getOrElse { Result.failure(it) }
 
         val failure = restoreResult.exceptionOrNull()
-        if (failure is AccountException.AccessRevoked) {
+        if (failure is AccountException.AccessRevoked ||
+            failure is AccountException.UnauthenticatedCloudSession
+        ) {
             return Result.failure(failure)
         }
 

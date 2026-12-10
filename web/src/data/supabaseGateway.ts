@@ -246,7 +246,7 @@ export class SupabaseCloudGatewayImpl implements WebCloudGateway {
   }
 
   async signOut(): Promise<void> {
-    const { error } = await this.client.auth.signOut();
+    const { error } = await this.client.auth.signOut({ scope: 'local' });
     if (error) {
       throw new Error(mapSupabaseErrorMessage(error));
     }

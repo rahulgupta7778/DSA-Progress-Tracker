@@ -286,6 +286,12 @@ class SyncRepositoryImpl(
             if (activeUser == null || !activeUser.isCloudLinked || !cloudGateway.isConfigured) {
                 return@launch
             }
+            if (trigger != SyncTrigger.LOGIN && trigger != SyncTrigger.MANUAL) {
+                val syncState = runCatching { syncDao.getSyncStateForUser(activeUser.userId) }.getOrNull()
+                if (syncState?.authExpired == true) {
+                    return@launch
+                }
+            }
             workScheduler.schedulePeriodicSync()
             if (connectivityObserver.isOnline.value) {
                 syncNow(
@@ -402,6 +408,8 @@ class SyncRepositoryImpl(
         val activeUser = runCatching { userRepository.getActiveUserOnce() }.getOrNull() ?: return
         if (!activeUser.isCloudLinked || !cloudGateway.isConfigured) return
         if (!connectivityObserver.isOnline.value) return
+        val syncState = runCatching { syncDao.getSyncStateForUser(activeUser.userId) }.getOrNull()
+        if (syncState?.authExpired == true) return
         syncNow(
             trigger = SyncTrigger.APP_FOREGROUND,
             forceRetry = false,

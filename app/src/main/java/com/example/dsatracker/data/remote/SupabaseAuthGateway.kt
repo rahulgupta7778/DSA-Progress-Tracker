@@ -2,6 +2,7 @@ package com.example.dsatracker.data.remote
 
 import com.example.dsatracker.domain.validation.AccountException
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.SignOutScope
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.postgrest
@@ -191,7 +192,7 @@ class SupabaseAuthGatewayImpl(
         } catch (throwable: Throwable) {
             val mapped = SupabaseErrorMapper.map(throwable)
             if (mapped is AccountException.AccessRevoked) {
-                runCatching { client.auth.signOut() }
+                clearLocalSessionQuietly(client)
             }
             Result.failure(mapped)
         }
@@ -203,14 +204,39 @@ class SupabaseAuthGatewayImpl(
 
         return try {
             client.auth.awaitInitialization()
-            val session = client.auth.currentSessionOrNull() ?: return Result.success(null)
+            val initialSession = client.auth.currentSessionOrNull() ?: return Result.success(null)
+
+            // Refresh near-expired or expired access tokens before calling /auth/v1/user so we do not
+            // send stale JWTs or trigger session_not_found errors during cold startup.
+            if (isSessionNearExpiry(initialSession)) {
+                val refreshAttempt = runCatching { client.auth.refreshCurrentSession() }
+                refreshAttempt.exceptionOrNull()?.let { refreshErr ->
+                    val mappedRefresh = SupabaseErrorMapper.map(refreshErr)
+                    when (mappedRefresh) {
+                        is AccountException.AccessRevoked -> {
+                            clearLocalSessionQuietly(client)
+                            return Result.failure(mappedRefresh)
+                        }
+                        is AccountException.UnauthenticatedCloudSession -> {
+                            clearLocalSessionQuietly(client)
+                            return Result.failure(mappedRefresh)
+                        }
+                        else -> Unit
+                    }
+                }
+            }
+
+            val session = client.auth.currentSessionOrNull()
+                ?: return Result.failure(AccountException.UnauthenticatedCloudSession())
             val userInfo = session.user
                 ?: runCatching {
                     client.auth.retrieveUserForCurrentSession(updateSession = true)
                 }.getOrElse { err ->
                     val mapped = SupabaseErrorMapper.map(err)
-                    if (mapped is AccountException.AccessRevoked) {
-                        runCatching { client.auth.signOut() }
+                    if (mapped is AccountException.AccessRevoked ||
+                        mapped is AccountException.UnauthenticatedCloudSession
+                    ) {
+                        clearLocalSessionQuietly(client)
                         return Result.failure(mapped)
                     }
                     null
@@ -229,11 +255,16 @@ class SupabaseAuthGatewayImpl(
                 )
             }.getOrElse { err ->
                 val mapped = SupabaseErrorMapper.map(err)
-                if (mapped is AccountException.AccessRevoked) {
-                    runCatching { client.auth.signOut() }
+                if (mapped is AccountException.AccessRevoked ||
+                    mapped is AccountException.UnauthenticatedCloudSession
+                ) {
+                    clearLocalSessionQuietly(client)
                     return Result.failure(mapped)
                 }
-                // Offline fallback: preserve authenticated session metadata without signing out.
+                if (mapped !is AccountException.NetworkError) {
+                    return Result.success(null)
+                }
+                // Offline fallback ONLY for genuine network errors: preserve authenticated session metadata.
                 val metaUsername = userInfo.userMetadata.stringField("username")
                 val metaFullName = userInfo.userMetadata.stringField("full_name")
                 val metaDob = userInfo.userMetadata.stringField("date_of_birth")
@@ -257,9 +288,16 @@ class SupabaseAuthGatewayImpl(
     override suspend fun signOut(): Result<Unit> {
         val client = clientProvider.getClientOrNull() ?: return Result.success(Unit)
         return try {
-            client.auth.signOut()
+            client.auth.awaitInitialization()
+            if (client.auth.currentSessionOrNull() == null) {
+                return Result.success(Unit)
+            }
+            // Scope sign-out strictly to this device so signing out on Android does not
+            // invalidate other logged-in devices (e.g., Web) or fail with session_not_found.
+            client.auth.signOut(SignOutScope.LOCAL)
             Result.success(Unit)
         } catch (throwable: Throwable) {
+            clearLocalSessionQuietly(client)
             Result.failure(SupabaseErrorMapper.map(throwable))
         }
     }
@@ -330,6 +368,12 @@ class SupabaseAuthGatewayImpl(
 
         return try {
             client.auth.awaitInitialization()
+            val initialSession = client.auth.currentSessionOrNull()
+                ?: return Result.failure(AccountException.UnauthenticatedCloudSession())
+
+            if (isSessionNearExpiry(initialSession)) {
+                client.auth.refreshCurrentSession()
+            }
             val session = client.auth.currentSessionOrNull()
                 ?: return Result.failure(AccountException.UnauthenticatedCloudSession())
 
@@ -347,7 +391,13 @@ class SupabaseAuthGatewayImpl(
             )
             Result.success(profile)
         } catch (throwable: Throwable) {
-            Result.failure(SupabaseErrorMapper.map(throwable))
+            val mapped = SupabaseErrorMapper.map(throwable)
+            if (mapped is AccountException.UnauthenticatedCloudSession ||
+                mapped is AccountException.AccessRevoked
+            ) {
+                clearLocalSessionQuietly(client)
+            }
+            Result.failure(mapped)
         }
     }
 
@@ -460,8 +510,10 @@ class SupabaseAuthGatewayImpl(
             Result.success(Unit)
         } catch (throwable: Throwable) {
             val mapped = SupabaseErrorMapper.map(throwable)
-            if (mapped is AccountException.AccessRevoked) {
-                runCatching { client.auth.signOut() }
+            if (mapped is AccountException.AccessRevoked ||
+                mapped is AccountException.UnauthenticatedCloudSession
+            ) {
+                clearLocalSessionQuietly(client)
             }
             Result.failure(mapped)
         }
@@ -568,10 +620,26 @@ class SupabaseAuthGatewayImpl(
         }
     }
 
+    private suspend fun clearLocalSessionQuietly(client: SupabaseClient) {
+        runCatching { client.auth.signOut(SignOutScope.LOCAL) }
+    }
+
+    private fun isSessionNearExpiry(
+        session: io.github.jan.supabase.auth.user.UserSession,
+    ): Boolean {
+        val expiresAtMillis = runCatching { session.expiresAt.toEpochMilliseconds() }.getOrNull()
+            ?: return false
+        return expiresAtMillis <= System.currentTimeMillis() + SESSION_REFRESH_BUFFER_MS
+    }
+
     private fun Map<String, kotlinx.serialization.json.JsonElement>?.stringField(key: String): String {
         val element = this?.get(key) ?: return ""
         return (element as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
             .ifEmpty { runCatching { element.jsonPrimitive.content.trim() }.getOrDefault("") }
+    }
+
+    companion object {
+        private const val SESSION_REFRESH_BUFFER_MS = 30_000L
     }
 }
 
@@ -697,7 +765,10 @@ object SupabaseErrorMapper {
 
             raw.contains("jwt") ||
                 raw.contains("not authenticated") ||
-                raw.contains("session_not_found") ->
+                raw.contains("session_not_found") ||
+                raw.contains("session from session_id claim in jwt does not exist") ||
+                raw.contains("refresh_token_not_found") ||
+                raw.contains("invalid refresh token") ->
                 AccountException.UnauthenticatedCloudSession()
 
             else -> AccountException.StorageFailure(
