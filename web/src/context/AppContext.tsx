@@ -12,6 +12,10 @@ import {
   computeDashboardAnalytics,
   type DashboardAnalytics,
 } from '../domain/analytics';
+import {
+  evaluateBadgeCollection,
+  type BadgeCollectionSummary,
+} from '../domain/badges';
 import type {
   BackupRestorePreview,
   BackupValidationResult,
@@ -59,6 +63,7 @@ interface AppContextValue {
   progressMap: Map<ProblemId, UserProgressRecord>;
   quarantinedEdits: QuarantinedOfflineEdit[];
   analytics: DashboardAnalytics;
+  badgeSummary: BadgeCollectionSummary;
   syncStatus: SyncStatusSnapshot;
   authExpiredMessage: string | null;
   accessNotice: string | null;
@@ -674,6 +679,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [masterProblems, progressMap],
   );
 
+  const badgeSummary = useMemo(
+    () => evaluateBadgeCollection(masterProblems, progressMap),
+    [masterProblems, progressMap],
+  );
+
   const value = useMemo<AppContextValue>(
     () => ({
       isConfigured: configured,
@@ -685,6 +695,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       progressMap,
       quarantinedEdits,
       analytics,
+      badgeSummary,
       syncStatus,
       authExpiredMessage,
       accessNotice,
@@ -720,6 +731,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       progressMap,
       quarantinedEdits,
       analytics,
+      badgeSummary,
       syncStatus,
       authExpiredMessage,
       accessNotice,

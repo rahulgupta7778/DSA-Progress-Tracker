@@ -1,5 +1,7 @@
 package com.example.dsatracker.domain.repository
 
+import com.example.dsatracker.domain.model.BadgeCollectionSummary
+import com.example.dsatracker.domain.model.BadgeUnlockEvent
 import com.example.dsatracker.domain.model.DashboardSummary
 import com.example.dsatracker.domain.model.MasterProblem
 import com.example.dsatracker.domain.model.ProblemStatus
@@ -9,6 +11,8 @@ import com.example.dsatracker.domain.model.ThemePreference
 import com.example.dsatracker.domain.model.UserProfile
 import com.example.dsatracker.domain.model.UserProgress
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 
 interface UserRepository {
     val isCloudConfigured: Boolean
@@ -92,6 +96,9 @@ interface ProgressRepository {
     fun observeProgressForUser(userId: Long): Flow<List<UserProgress>>
     fun observeProgressMapForUser(userId: Long): Flow<Map<Long, UserProgress>>
     fun observeProgressForProblem(userId: Long, problemId: Long): Flow<UserProgress?>
+    fun observeBadgeSummary(userId: Long): Flow<BadgeCollectionSummary> = flowOf(BadgeCollectionSummary.EMPTY)
+    val badgeUnlocks: Flow<BadgeUnlockEvent>
+        get() = emptyFlow()
     suspend fun updateProblemStatus(
         userId: Long,
         problemId: Long,

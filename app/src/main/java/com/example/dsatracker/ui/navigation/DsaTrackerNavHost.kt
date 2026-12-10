@@ -5,6 +5,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,6 +19,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,7 +36,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.dsatracker.di.AppContainer
+import com.example.dsatracker.domain.model.BadgeUnlockEvent
 import com.example.dsatracker.ui.StartupDestination
+import com.example.dsatracker.ui.components.BadgeUnlockToastOverlay
 import com.example.dsatracker.ui.screens.dashboard.DashboardScreen
 import com.example.dsatracker.ui.screens.dashboard.DashboardViewModel
 import com.example.dsatracker.ui.screens.onboarding.AccountCreationScreen
@@ -63,6 +70,13 @@ fun DsaTrackerNavHost(
         ScreenRoutes.isRoadmapRoute(currentRoute)
     val accessRevokedNotice by appContainer.userRepository.accessRevokedNotice
         .collectAsStateWithLifecycle(initialValue = null)
+    var activeBadgeUnlock by remember { mutableStateOf<BadgeUnlockEvent?>(null) }
+
+    LaunchedEffect(appContainer.progressRepository) {
+        appContainer.progressRepository.badgeUnlocks.collect { event ->
+            activeBadgeUnlock = event
+        }
+    }
     val isPasswordRecoveryPending by appContainer.userRepository.isPasswordRecoveryPending
         .collectAsStateWithLifecycle(initialValue = false)
 
@@ -161,9 +175,7 @@ fun DsaTrackerNavHost(
                     )
                 }
 
-                NavHost(
-                    navController = navController,
-                    startDestination = ScreenRoutes.ROUTE_SPLASH,
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxSize()
@@ -174,11 +186,16 @@ fun DsaTrackerNavHost(
                                 Modifier
                             },
                         ),
-                    enterTransition = { fadeIn(animationSpec = tween(180)) },
-                    exitTransition = { fadeOut(animationSpec = tween(140)) },
-                    popEnterTransition = { EnterTransition.None },
-                    popExitTransition = { ExitTransition.None },
                 ) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = ScreenRoutes.ROUTE_SPLASH,
+                        modifier = Modifier.fillMaxSize(),
+                        enterTransition = { fadeIn(animationSpec = tween(180)) },
+                        exitTransition = { fadeOut(animationSpec = tween(140)) },
+                        popEnterTransition = { EnterTransition.None },
+                        popExitTransition = { ExitTransition.None },
+                    ) {
                     composable(ScreenRoutes.ROUTE_SPLASH) {
                         SplashScreen()
                     }
@@ -374,6 +391,7 @@ fun DsaTrackerNavHost(
                                 syncRepository = appContainer.syncRepository,
                                 backupRepository = appContainer.backupRepository,
                                 appUpdateChecker = appContainer.appUpdateChecker,
+                                progressRepository = appContainer.progressRepository,
                             ),
                         )
                         ProfileScreen(
@@ -384,8 +402,26 @@ fun DsaTrackerNavHost(
                                     launchSingleTop = true
                                 }
                             },
+                            onOpenPhase = { phaseName ->
+                                navController.navigate(ScreenRoutes.roadmapPhaseRoute(phaseName))
+                            },
+                            onOpenTopic = { phaseName, topicName ->
+                                navController.navigate(
+                                    ScreenRoutes.roadmapTopicRoute(
+                                        phaseName = phaseName,
+                                        topicName = topicName,
+                                    ),
+                                )
+                            },
                         )
                     }
+                    }
+
+                    BadgeUnlockToastOverlay(
+                        event = activeBadgeUnlock,
+                        onDismiss = { activeBadgeUnlock = null },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
                 }
             }
         }

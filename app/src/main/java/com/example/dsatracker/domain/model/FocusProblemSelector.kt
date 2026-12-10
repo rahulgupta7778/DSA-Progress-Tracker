@@ -143,11 +143,10 @@ object FocusProblemSelector {
             }
         }
 
-        val serialSuffix = if (problem.subSerialNo.isNotBlank()) problem.subSerialNo else ""
         return CompletionMilestone(
             kind = MilestoneKind.PROBLEM,
             title = "Marked Done",
-            subtitle = "#${problem.serialNo}$serialSuffix ${problem.problemName}",
+            subtitle = "#${problem.serialNo} ${problem.problemName}",
         )
     }
 }

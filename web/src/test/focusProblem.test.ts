@@ -94,28 +94,30 @@ describe('Up Next Focus Selector & Completion Milestones (Web)', () => {
     expect(pickUpNextProblem(problems, progress)).toBeNull();
   });
 
-  it('detects Problem, Topic, Phase, and Roadmap completion milestones accurately', () => {
-    // Single problem
-    const single = detectCompletionMilestone(p1, problems, new Map(), 'Done');
-    expect(single?.kind).toBe('problem');
-    expect(single?.subtitle).toBe('#1 Problem 1');
+  it('detects Badge Unlocked milestones and Marked Done fallback accurately', () => {
+    // 1st solved problem unlocks First Step milestone badge
+    const firstSolve = detectCompletionMilestone(p1, problems, new Map(), 'Done');
+    expect(firstSolve?.kind).toBe('milestone');
+    expect(firstSolve?.badgeUnlock?.primaryBadge.id).toBe('milestone:1');
 
-    // Topic completed (101 + 102 in Arrays)
+    // Topic completed (101 + 102 in Arrays) unlocks Arrays Master badge
     const beforeTopic = new Map<ProblemId, UserProgressRecord>([
       ['101' as ProblemId, makeProgress('101', 'Done')],
     ]);
     const topicMilestone = detectCompletionMilestone(p2, problems, beforeTopic, 'Done');
     expect(topicMilestone?.kind).toBe('topic');
+    expect(topicMilestone?.badgeUnlock?.primaryBadge.title).toBe('Arrays Master');
 
-    // Phase completed (101, 102, 103 in Phase 1)
+    // Phase completed (101, 102, 103 in Phase 1) unlocks Phase 1 Master + Strings Master
     const beforePhase = new Map<ProblemId, UserProgressRecord>([
       ['101' as ProblemId, makeProgress('101', 'Done')],
       ['102' as ProblemId, makeProgress('102', 'Done')],
     ]);
     const phaseMilestone = detectCompletionMilestone(p3, problems, beforePhase, 'Done');
     expect(phaseMilestone?.kind).toBe('phase');
+    expect(phaseMilestone?.badgeUnlock?.additionalCount).toBe(1);
 
-    // Full roadmap completed
+    // Full roadmap completed unlocks Roadmap Finisher as highest priority
     const beforeRoadmap = new Map<ProblemId, UserProgressRecord>([
       ['101' as ProblemId, makeProgress('101', 'Done')],
       ['102' as ProblemId, makeProgress('102', 'Done')],
@@ -123,6 +125,20 @@ describe('Up Next Focus Selector & Completion Milestones (Web)', () => {
     ]);
     const roadmapMilestone = detectCompletionMilestone(p4, problems, beforeRoadmap, 'Done');
     expect(roadmapMilestone?.kind).toBe('roadmap');
+    expect(roadmapMilestone?.badgeUnlock?.primaryBadge.id).toBe('milestone:roadmap');
+
+    // Non-threshold problem completion (e.g. 2nd solved of a 3-problem Arrays topic) -> lightweight Marked Done toast
+    const biggerList = [
+      p1,
+      p2,
+      makeProblem('105', 5, 'Phase 1', 'Arrays'),
+      p3,
+      p4,
+    ];
+    const nonThreshold = detectCompletionMilestone(p2, biggerList, beforeTopic, 'Done');
+    expect(nonThreshold?.kind).toBe('problem');
+    expect(nonThreshold?.subtitle).toBe('#2 Problem 2');
+    expect(nonThreshold?.badgeUnlock).toBeUndefined();
 
     // Already Done -> no duplicate celebration
     const alreadyDone = new Map<ProblemId, UserProgressRecord>([

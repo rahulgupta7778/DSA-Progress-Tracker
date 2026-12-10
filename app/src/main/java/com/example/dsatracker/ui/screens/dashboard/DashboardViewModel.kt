@@ -8,6 +8,7 @@ import com.example.dsatracker.data.remote.AppReleaseInfo
 import com.example.dsatracker.data.remote.AppUpdateCheckResult
 import com.example.dsatracker.data.remote.AppUpdateChecker
 import com.example.dsatracker.domain.model.ActivityConsistencySummary
+import com.example.dsatracker.domain.model.BadgeEvaluator
 import com.example.dsatracker.domain.model.CompletionMilestone
 import com.example.dsatracker.domain.model.DashboardSummary
 import com.example.dsatracker.domain.model.FocusProblemSelector
@@ -145,12 +146,22 @@ class DashboardViewModel(
 
     fun markUpNextDone(problem: MasterProblem) {
         val userId = latestUserId ?: return
-        val milestone = FocusProblemSelector.detectCompletionMilestone(
-            problem = problem,
+        val unlocksBadge = BadgeEvaluator.detectNewlyUnlockedBadges(
+            problemId = problem.problemId,
             masterProblems = latestMasterProblems,
             progressMapBefore = latestProgressMap,
             nextStatus = ProblemStatus.DONE,
-        )
+        ) != null
+        val milestone = if (unlocksBadge) {
+            null
+        } else {
+            FocusProblemSelector.detectCompletionMilestone(
+                problem = problem,
+                masterProblems = latestMasterProblems,
+                progressMapBefore = latestProgressMap,
+                nextStatus = ProblemStatus.DONE,
+            )
+        }
         viewModelScope.launch {
             val result = progressRepository.updateProblemStatus(
                 userId = userId,

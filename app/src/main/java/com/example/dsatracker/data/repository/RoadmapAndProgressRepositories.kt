@@ -10,6 +10,9 @@ import com.example.dsatracker.data.entities.UserProgressEntity
 import com.example.dsatracker.data.preferences.AppPreferencesDataStore
 import com.example.dsatracker.data.sync.ReplacementGenerationStore
 import com.example.dsatracker.data.sync.SyncTransactionRunner
+import com.example.dsatracker.domain.model.BadgeCollectionSummary
+import com.example.dsatracker.domain.model.BadgeEvaluator
+import com.example.dsatracker.domain.model.BadgeUnlockEvent
 import com.example.dsatracker.domain.model.DashboardSummary
 import com.example.dsatracker.domain.model.MasterProblem
 import com.example.dsatracker.domain.model.ProblemStatus
@@ -23,6 +26,8 @@ import com.example.dsatracker.domain.repository.ProgressRepository
 import com.example.dsatracker.domain.repository.RoadmapRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -152,6 +157,21 @@ class ProgressRepositoryImpl(
         ).map { entity -> entity?.toDomain() }
     }
 
+    private val _badgeUnlocks = MutableSharedFlow<BadgeUnlockEvent>(extraBufferCapacity = 8)
+    override val badgeUnlocks: Flow<BadgeUnlockEvent> = _badgeUnlocks.asSharedFlow()
+
+    override fun observeBadgeSummary(userId: Long): Flow<BadgeCollectionSummary> {
+        return combine(
+            masterProblemDao.observeAllProblems(),
+            userProgressDao.observeProgressForUser(userId),
+        ) { masterEntities, progressEntities ->
+            BadgeEvaluator.evaluate(
+                masterProblems = masterEntities.map { it.toDomain() },
+                progressMap = progressEntities.associate { entity -> entity.problemId to entity.toDomain() },
+            )
+        }
+    }
+
     override suspend fun updateProblemStatus(
         userId: Long,
         problemId: Long,
@@ -159,6 +179,22 @@ class ProgressRepositoryImpl(
     ): Result<Unit> = runSafeDatabaseWrite {
         val now = clock()
         val generation = replacementGenerationStore?.getReconciledReplaceVersion(userId) ?: 0L
+        val badgeUnlockEvent = if (status == ProblemStatus.DONE) {
+            val masterProblems = masterProblemDao.getAllProblemsOnce().map { it.toDomain() }
+            val progressBefore = userProgressDao.getNonDefaultProgressForUser(
+                userId = userId,
+                defaultStatus = ProblemStatus.NOT_ATTEMPTED.storageValue,
+                defaultRevisit = RevisitStatus.NOT_ATTEMPTED.storageValue,
+            ).associate { entity -> entity.problemId to entity.toDomain() }
+            BadgeEvaluator.detectNewlyUnlockedBadges(
+                problemId = problemId,
+                masterProblems = masterProblems,
+                progressMapBefore = progressBefore,
+                nextStatus = status,
+            )
+        } else {
+            null
+        }
         transactionRunner.runInTransaction {
             userProgressDao.upsertStatus(
                 userId = userId,
@@ -176,6 +212,9 @@ class ProgressRepositoryImpl(
         }
         replacementGenerationStore?.recordPendingMutationGeneration(userId, problemId, generation)
         onProgressMutated?.invoke(userId)
+        if (badgeUnlockEvent != null) {
+            _badgeUnlocks.tryEmit(badgeUnlockEvent)
+        }
     }
 
     override suspend fun updateProblemRevisit(

@@ -1,4 +1,5 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlignJustify,
   ArrowUpDown,
@@ -68,10 +69,11 @@ export function ProblemsPage() {
     updateProblemNotes,
   } = useApp();
 
+  const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
-  const [phaseFilter, setPhaseFilter] = useState('');
-  const [topicFilter, setTopicFilter] = useState('');
+  const [phaseFilter, setPhaseFilter] = useState(() => searchParams.get('phase') ?? '');
+  const [topicFilter, setTopicFilter] = useState(() => searchParams.get('topic') ?? '');
   const [subtopicFilter, setSubtopicFilter] = useState('');
   const [difficultyFilter, setDifficultyFilter] = useState('');
   const [platformFilter, setPlatformFilter] = useState('');

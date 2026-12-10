@@ -11,6 +11,7 @@ import com.example.dsatracker.domain.model.BackupRestoreOutcome
 import com.example.dsatracker.domain.model.BackupRestorePreview
 import com.example.dsatracker.domain.model.BackupSyncSnapshotState
 import com.example.dsatracker.domain.model.BackupValidationResult
+import com.example.dsatracker.domain.model.BadgeCollectionSummary
 import com.example.dsatracker.domain.model.CloudAuthOutcome
 import com.example.dsatracker.domain.model.DateFormatting
 import com.example.dsatracker.domain.model.PreparedBackupExport
@@ -21,6 +22,7 @@ import com.example.dsatracker.domain.model.ThemePreference
 import com.example.dsatracker.domain.model.UserProfile
 import com.example.dsatracker.domain.repository.BackupRepository
 import com.example.dsatracker.domain.repository.PreferencesRepository
+import com.example.dsatracker.domain.repository.ProgressRepository
 import com.example.dsatracker.domain.repository.SyncRepository
 import com.example.dsatracker.domain.repository.UserRepository
 import com.example.dsatracker.domain.validation.AccountException
@@ -29,11 +31,13 @@ import com.example.dsatracker.domain.validation.EmailValidationError
 import com.example.dsatracker.domain.validation.NameValidationError
 import com.example.dsatracker.domain.validation.PasswordValidationError
 import com.example.dsatracker.domain.validation.UsernameValidationError
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -187,70 +191,86 @@ data class ProfileUiState(
     val backupStatusBanner: BackupStatusBanner? = null,
     val installedVersion: String = BuildConfig.VERSION_NAME,
     val appUpdateState: ProfileAppUpdateState = ProfileAppUpdateState.Idle,
+    val badgeSummary: BadgeCollectionSummary = BadgeCollectionSummary.EMPTY,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ProfileViewModel(
     private val userRepository: UserRepository,
     private val preferencesRepository: PreferencesRepository,
     private val syncRepository: SyncRepository? = null,
     private val backupRepository: BackupRepository? = null,
     private val appUpdateChecker: AppUpdateChecker? = null,
+    private val progressRepository: ProgressRepository? = null,
 ) : ViewModel() {
 
     private val installedVersion: String = appUpdateChecker?.installedVersion ?: BuildConfig.VERSION_NAME
 
     private val interactionState = MutableStateFlow(ProfileInteractionState())
     private val syncStatusFlow = syncRepository?.observeSyncStatus() ?: flowOf(SyncStatusSnapshot())
+    private val activeUserFlow = userRepository.observeActiveUser()
+    private val badgeSummaryFlow = activeUserFlow.flatMapLatest { user ->
+        if (user == null || progressRepository == null) {
+            flowOf(BadgeCollectionSummary.EMPTY)
+        } else {
+            progressRepository.observeBadgeSummary(user.userId)
+        }
+    }
 
     val uiState: StateFlow<ProfileUiState> = combine(
-        userRepository.observeActiveUser(),
-        preferencesRepository.themePreference,
-        preferencesRepository.seededRoadmapVersion,
-        interactionState,
-        syncStatusFlow,
-    ) { user, theme, roadmapVersion, interaction, syncStatus ->
-        ProfileUiState(
-            user = user,
-            isCloudConfigured = userRepository.isCloudConfigured,
-            syncStatus = syncStatus,
-            themePreference = theme,
-            seededRoadmapVersion = roadmapVersion,
-            editingField = interaction.editingField,
-            editDraft = interaction.draft,
-            editError = interaction.error,
-            isSavingEdit = interaction.isSaving,
-            isChangePasswordDialogOpen = interaction.isChangePasswordDialogOpen,
-            currentPasswordDraft = interaction.currentPasswordDraft,
-            confirmDobMillis = interaction.confirmDobMillis,
-            confirmDobIso = interaction.confirmDobIso,
-            confirmDobDisplay = interaction.confirmDobDisplay,
-            newPasswordDraft = interaction.newPasswordDraft,
-            confirmPasswordDraft = interaction.confirmPasswordDraft,
-            changePasswordError = interaction.changePasswordError,
-            isSavingPassword = interaction.isSavingPassword,
-            isLinkCloudDialogOpen = interaction.isLinkCloudDialogOpen,
-            linkEmailDraft = interaction.linkEmailDraft,
-            linkPasswordDraft = interaction.linkPasswordDraft,
-            linkConfirmPasswordDraft = interaction.linkConfirmPasswordDraft,
-            linkCloudError = interaction.linkCloudError,
-            linkCloudErrorDetail = interaction.linkCloudErrorDetail,
-            isLinkingCloud = interaction.isLinkingCloud,
-            cloudNoticeMessage = interaction.cloudNoticeMessage,
-            feedback = interaction.feedback,
-            isSignedOut = interaction.isSignedOut,
-            isCreateBackupDialogOpen = interaction.isCreateBackupDialogOpen,
-            includeDobInBackup = interaction.includeDobInBackup,
-            isPreparingBackup = interaction.isPreparingBackup,
-            isWritingBackupFile = interaction.isWritingBackupFile,
-            pendingBackupExport = interaction.pendingBackupExport,
-            isValidatingBackupFile = interaction.isValidatingBackupFile,
-            restorePreview = interaction.restorePreview,
-            pendingRestoreModeConfirmation = interaction.pendingRestoreModeConfirmation,
-            isRestoringBackup = interaction.isRestoringBackup,
-            backupStatusBanner = interaction.backupStatusBanner,
-            installedVersion = installedVersion,
-            appUpdateState = interaction.appUpdateState,
-        )
+        combine(
+            activeUserFlow,
+            preferencesRepository.themePreference,
+            preferencesRepository.seededRoadmapVersion,
+            interactionState,
+            syncStatusFlow,
+        ) { user, theme, roadmapVersion, interaction, syncStatus ->
+            ProfileUiState(
+                user = user,
+                isCloudConfigured = userRepository.isCloudConfigured,
+                syncStatus = syncStatus,
+                themePreference = theme,
+                seededRoadmapVersion = roadmapVersion,
+                editingField = interaction.editingField,
+                editDraft = interaction.draft,
+                editError = interaction.error,
+                isSavingEdit = interaction.isSaving,
+                isChangePasswordDialogOpen = interaction.isChangePasswordDialogOpen,
+                currentPasswordDraft = interaction.currentPasswordDraft,
+                confirmDobMillis = interaction.confirmDobMillis,
+                confirmDobIso = interaction.confirmDobIso,
+                confirmDobDisplay = interaction.confirmDobDisplay,
+                newPasswordDraft = interaction.newPasswordDraft,
+                confirmPasswordDraft = interaction.confirmPasswordDraft,
+                changePasswordError = interaction.changePasswordError,
+                isSavingPassword = interaction.isSavingPassword,
+                isLinkCloudDialogOpen = interaction.isLinkCloudDialogOpen,
+                linkEmailDraft = interaction.linkEmailDraft,
+                linkPasswordDraft = interaction.linkPasswordDraft,
+                linkConfirmPasswordDraft = interaction.linkConfirmPasswordDraft,
+                linkCloudError = interaction.linkCloudError,
+                linkCloudErrorDetail = interaction.linkCloudErrorDetail,
+                isLinkingCloud = interaction.isLinkingCloud,
+                cloudNoticeMessage = interaction.cloudNoticeMessage,
+                feedback = interaction.feedback,
+                isSignedOut = interaction.isSignedOut,
+                isCreateBackupDialogOpen = interaction.isCreateBackupDialogOpen,
+                includeDobInBackup = interaction.includeDobInBackup,
+                isPreparingBackup = interaction.isPreparingBackup,
+                isWritingBackupFile = interaction.isWritingBackupFile,
+                pendingBackupExport = interaction.pendingBackupExport,
+                isValidatingBackupFile = interaction.isValidatingBackupFile,
+                restorePreview = interaction.restorePreview,
+                pendingRestoreModeConfirmation = interaction.pendingRestoreModeConfirmation,
+                isRestoringBackup = interaction.isRestoringBackup,
+                backupStatusBanner = interaction.backupStatusBanner,
+                installedVersion = installedVersion,
+                appUpdateState = interaction.appUpdateState,
+            )
+        },
+        badgeSummaryFlow,
+    ) { baseState, badgeSummary ->
+        baseState.copy(badgeSummary = badgeSummary)
     }.catch {
         emit(
             ProfileUiState(
@@ -1077,6 +1097,7 @@ class ProfileViewModel(
             syncRepository: SyncRepository? = null,
             backupRepository: BackupRepository? = null,
             appUpdateChecker: AppUpdateChecker? = null,
+            progressRepository: ProgressRepository? = null,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -1086,6 +1107,7 @@ class ProfileViewModel(
                     syncRepository = syncRepository,
                     backupRepository = backupRepository,
                     appUpdateChecker = appUpdateChecker,
+                    progressRepository = progressRepository,
                 ) as T
             }
         }

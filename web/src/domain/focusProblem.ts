@@ -7,6 +7,10 @@ import {
   type UserProgressRecord,
 } from './models';
 import type { ProblemId } from './bigintJson';
+import {
+  detectNewlyUnlockedBadges,
+  type BadgeUnlockEvent,
+} from './badges';
 
 export type UpNextReason = 'revisit' | 'next_in_roadmap';
 
@@ -18,9 +22,10 @@ export interface UpNextSelection {
 }
 
 export interface CompletionMilestone {
-  kind: 'roadmap' | 'phase' | 'topic' | 'problem';
+  kind: 'roadmap' | 'phase' | 'topic' | 'milestone' | 'problem';
   title: string;
   subtitle: string;
+  badgeUnlock?: BadgeUnlockEvent;
 }
 
 /**
@@ -70,8 +75,9 @@ export function pickUpNextProblem(
 }
 
 /**
- * Checks whether transitioning `problem` to `nextStatus === 'Done'` completes an authentic
- * Topic, Phase, or the full roadmap. Returns null if not transitioning newly to Done.
+ * Checks whether transitioning `problem` to `nextStatus === 'Done'` unlocks one or more
+ * authentic roadmap badges (Solved Milestone, Topic Mastery, Phase Mastery, or Roadmap Finisher).
+ * Falls back to a lightweight problem completion toast when no badge threshold is crossed.
  */
 export function detectCompletionMilestone(
   problem: MasterProblem,
@@ -83,40 +89,35 @@ export function detectCompletionMilestone(
   const previousStatus = progressMapBefore.get(problem.problemId)?.status ?? DEFAULT_PROBLEM_STATUS;
   if (previousStatus === 'Done') return null;
 
-  const isDoneAfter = (p: MasterProblem): boolean =>
-    p.problemId === problem.problemId ||
-    (progressMapBefore.get(p.problemId)?.status ?? DEFAULT_PROBLEM_STATUS) === 'Done';
+  const badgeUnlock = detectNewlyUnlockedBadges(
+    problem.problemId,
+    masterProblems,
+    progressMapBefore,
+    nextStatus,
+  );
 
-  if (masterProblems.length > 0 && masterProblems.every(isDoneAfter)) {
+  if (badgeUnlock) {
+    const primary = badgeUnlock.primaryBadge;
+    const kind: CompletionMilestone['kind'] =
+      primary.id === 'milestone:roadmap'
+        ? 'roadmap'
+        : primary.category === 'PHASE'
+          ? 'phase'
+          : primary.category === 'TOPIC'
+            ? 'topic'
+            : 'milestone';
+
+    const extraText =
+      badgeUnlock.additionalCount > 0
+        ? ` (+${badgeUnlock.additionalCount} more ${badgeUnlock.additionalCount === 1 ? 'badge' : 'badges'} unlocked)`
+        : '';
+
     return {
-      kind: 'roadmap',
-      title: 'Roadmap Complete!',
-      subtitle: `All ${masterProblems.length} problems marked Done.`,
+      kind,
+      title: `Badge Unlocked: ${primary.title}`,
+      subtitle: `${primary.subtitle}${extraText}`,
+      badgeUnlock,
     };
-  }
-
-  if (problem.phase) {
-    const phaseProblems = masterProblems.filter((p) => p.phase === problem.phase);
-    if (phaseProblems.length > 0 && phaseProblems.every(isDoneAfter)) {
-      return {
-        kind: 'phase',
-        title: 'Phase Mastered!',
-        subtitle: `Completed all ${phaseProblems.length} problems in ${problem.phase}.`,
-      };
-    }
-  }
-
-  if (problem.topic) {
-    const topicProblems = masterProblems.filter(
-      (p) => p.phase === problem.phase && p.topic === problem.topic,
-    );
-    if (topicProblems.length > 1 && topicProblems.every(isDoneAfter)) {
-      return {
-        kind: 'topic',
-        title: 'Topic Completed!',
-        subtitle: `Finished all ${topicProblems.length} problems in ${problem.topic}.`,
-      };
-    }
   }
 
   return {

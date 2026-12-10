@@ -10,6 +10,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { AndroidAppDownloadCard } from '../components/AndroidAppDownloadCard';
+import { ProfileBadgesSection } from '../components/ProfileBadgesSection';
 import { useApp } from '../context/AppContext';
 import {
   normalizeUsername,
@@ -19,7 +20,7 @@ import {
 } from '../domain/validators';
 
 export function ProfilePage() {
-  const { profile, syncStatus, syncNow, updateUsername, changePasswordWithDob } = useApp();
+  const { profile, badgeSummary, syncStatus, syncNow, updateUsername, changePasswordWithDob } = useApp();
   const location = useLocation();
 
   // Edit username state
@@ -182,6 +183,9 @@ export function ProfilePage() {
           </dl>
         </section>
       </div>
+
+      {/* Badges & Milestones Section */}
+      <ProfileBadgesSection summary={badgeSummary} />
 
       {/* Edit Username & Change Password */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
