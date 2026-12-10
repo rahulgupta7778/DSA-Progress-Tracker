@@ -138,12 +138,6 @@ export function BadgesPage() {
             >
               Roadmap Badges
             </h1>
-            <p
-              className="max-w-xl text-xs sm:text-sm"
-              style={{ color: isDark ? '#CBD5E1' : 'var(--text-secondary)' }}
-            >
-              Achieved medals shine in full metallic finish. Locked milestones stay dimmed with live progress until earned.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

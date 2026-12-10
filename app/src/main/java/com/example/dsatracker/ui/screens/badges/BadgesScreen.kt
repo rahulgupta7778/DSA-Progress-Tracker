@@ -421,11 +421,6 @@ private fun BadgeVaultHeroCard(
                             ),
                             color = heroPrimaryText,
                         )
-                        Text(
-                            text = stringResource(R.string.badges_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = heroSecondaryText,
-                        )
                     }
 
                     Surface(
